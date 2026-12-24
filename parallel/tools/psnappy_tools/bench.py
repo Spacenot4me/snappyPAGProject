@@ -28,7 +28,12 @@ def run_psnappy(ranks, *arguments):
         build_command(arguments, ranks), check=False, capture_output=True, text=True
     )
     if result.returncode != 0:
-        raise BenchmarkError(result.stderr.strip() or "psnappy failed")
+        reason = result.stderr.strip() or "psnappy printed no error"
+        plural = "" if ranks == 1 else "es"
+        raise BenchmarkError(
+            f"{arguments[0]} with {ranks} process{plural} "
+            f"failed with exit code {result.returncode}: {reason}"
+        )
     return dict(pair.split("=", 1) for pair in result.stdout.split())
 
 
@@ -122,16 +127,28 @@ def run_benchmark(folder, settings, work_folder=None, report=lambda text: None):
         raise BenchmarkError(f"'{results}' already exists, choose another folder")
     folder.mkdir(parents=True, exist_ok=True)
     system = describe_system(settings)
-    rows = []
-    with tempfile.TemporaryDirectory(prefix="psnappy-", dir=work_folder) as work:
+    partial = folder / "results.partial.csv"
+    rows = 0
+    with (
+        partial.open("w", newline="") as file,
+        tempfile.TemporaryDirectory(prefix="psnappy-", dir=work_folder) as work,
+    ):
         for kind in settings["kinds"]:
             for size_mib in settings["sizes"]:
-                rows += measure_file(Path(work), kind, size_mib, settings, report)
+                case = measure_file(Path(work), kind, size_mib, settings, report)
+                try:
+                    for row in case:
+                        if rows == 0:
+                            writer = csv.DictWriter(file, list(row))
+                            writer.writeheader()
+                        writer.writerow(row)
+                        rows += 1
+                except BenchmarkError as error:
+                    raise BenchmarkError(
+                        f"{error} ({rows} earlier runs are in '{partial}')"
+                    ) from error
     (folder / "system.json").write_text(json.dumps(system, indent=2) + "\n")
-    with results.open("w", newline="") as file:
-        writer = csv.DictWriter(file, list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
+    partial.rename(results)  # Only complete results get the final name.
     return plot.draw(folder)
 
 
