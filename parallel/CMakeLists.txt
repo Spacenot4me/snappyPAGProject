@@ -39,6 +39,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/googletest"
 include(GoogleTest)
 
 add_executable(unit_tests
+  tests/unit/batch_plan_test.cc
   tests/unit/crc32c_test.cc
   tests/unit/decode_frame_test.cc
   tests/unit/frame_index_test.cc
