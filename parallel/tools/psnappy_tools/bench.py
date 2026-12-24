@@ -236,6 +236,7 @@ def parse_arguments():
 
 def main():
     arguments = parse_arguments()
+    launcher.stop_on_signals()
     try:
         if arguments.command == "plot":
             paths = plot.draw(arguments.folder)

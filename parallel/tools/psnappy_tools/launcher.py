@@ -101,10 +101,14 @@ def run(arguments, ranks=None):
     """Runs psnappy and returns its exit code, output and error text."""
     process = subprocess.Popen(
         build_command(arguments, ranks),
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
         errors="replace",
+        # A signal to our process group must not reach mpirun directly. It would then
+        # get two, and the second one makes it leave its processes running.
+        start_new_session=True,
     )
     try:
         output, errors = process.communicate()
@@ -137,17 +141,20 @@ def split_ranks(arguments):
     return ranks, rest
 
 
+def stop_on_signals():
+    """Turns signals into exceptions, so that run() can end the job first."""
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, lambda number, _: sys.exit(128 + number))
+
+
 def main():
-    # Ends the job too when only this program is asked to stop.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
+    stop_on_signals()
     try:
         ranks, arguments = split_ranks(sys.argv[1:])
         code, output, errors = run(arguments, ranks)
     except LaunchError as error:
         print(f"psnappy: error: {error}", file=sys.stderr)
         return 2
-    except KeyboardInterrupt:
-        return 128 + signal.SIGINT
     sys.stdout.write(output)
     sys.stderr.write(errors)
     return code
