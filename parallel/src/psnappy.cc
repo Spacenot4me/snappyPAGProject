@@ -237,12 +237,15 @@ std::vector<Frame> DealFrames(const std::vector<Frame>& all,
 
 // Rank 0 finds the frames of a .sz file.
 std::string FindFrames(const InputFile& input, std::vector<Frame>* frames) {
+  std::string read_error;
   const std::string error = IndexFrames(
       input.size(),
-      [&input](uint64_t offset, size_t size, char* out) {
-        return input.ReadAt(offset, size, out).empty();
+      [&](uint64_t offset, size_t size, char* out) {
+        read_error = input.ReadAt(offset, size, out);
+        return read_error.empty();
       },
       frames);
+  if (!read_error.empty()) return read_error;
   return error.empty() ? "" : "'" + input.path() + "': " + error;
 }
 

@@ -84,7 +84,8 @@ psnappy-run [-n PROCESSES] decompress INPUT OUTPUT [options]
 | `--in-memory` | Leave file reading and writing out of the timing. Needs memory for the whole file. | Off |
 
 A successful run prints one line of `key=value` pairs with sizes, time and speed. An
-error prints one line, returns a failing exit code and leaves no output file.
+error prints one line, and a wrong setting also the usage. Errors return a failing exit
+code and leave no output file.
 
 With `--force`, the old file is replaced only after the new one is complete. The new file
 keeps the permissions of the old one. A link as the output is replaced by a normal file.
@@ -156,5 +157,9 @@ container.
   and the benchmark recognise this. A direct `mpirun` still returns a failing exit code.
 - Memory does not grow with the size of the original file. Decompression keeps 16 bytes
   for each frame of the `.sz` file, which matters only for files with very small chunks.
+- Output names of more than about 240 characters fail, because the temporary file needs a
+  longer one.
+- The program does not force the system to write the result to the disk at once. After a
+  power failure, a file finished just before it can be incomplete.
 - Matches between two chunks are not used, so the file is slightly larger than one
   compressed without chunks.

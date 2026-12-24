@@ -60,6 +60,11 @@ std::string InputFile::Open(const std::string& path) {
     device_ = info.st_dev;
     inode_ = info.st_ino;
     open_error_.clear();
+    // Files in /proc claim to be empty although they have contents.
+    char byte;
+    if (size_ == 0 && pread(fd_, &byte, 1, 0) > 0) {
+      open_error_ = Problem("open", path, "its size is not known");
+    }
   }
   return open_error_;
 }

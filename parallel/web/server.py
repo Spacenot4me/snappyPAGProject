@@ -147,6 +147,9 @@ def create_app(folder, max_upload=GIB):
             command += [operation, job.upload, job.output, "--batch", str(batch)]
             if operation == "compress":
                 command += ["--chunk-size", str(chunk_kib)]
+        except OSError as error:
+            jobs.discard(job)
+            return jsonify(error=f"cannot save the upload: {error.strerror}"), 507
         except BaseException:
             jobs.discard(job)
             raise

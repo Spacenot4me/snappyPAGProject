@@ -164,6 +164,11 @@ def main():
     except (LaunchError, SettingError) as error:
         print(f"psnappy: error: {error}", file=sys.stderr)
         return 2 if isinstance(error, SettingError) else 1
-    sys.stdout.write(output)
     sys.stderr.write(errors)
+    try:
+        print(output, end="", flush=True)
+    except OSError as error:
+        sys.stdout = None  # Python would try again at the end.
+        print(f"psnappy: error: cannot print the result: {error}", file=sys.stderr)
+        return 1
     return code

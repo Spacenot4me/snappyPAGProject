@@ -23,7 +23,7 @@ size_t EncodeFrame(const char* chunk, size_t size, char* out) {
   size_t stored = 0;
   snappy::RawCompress(chunk, size, data, &stored);
   FrameType type = kCompressedFrame;
-  if (stored > size - size / 8) {
+  if (8 * stored > 7 * size) {
     type = kUncompressedFrame;
     stored = size;
     std::memcpy(data, chunk, size);
