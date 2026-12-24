@@ -169,10 +169,10 @@ Outcome: one start command, and tests at every push.
 - [x] **8.1 GitHub tests.** A new workflow runs BUILD, UNIT, PROTO, E2E, WEB, formatting
   and a sanitizer build. After: 3.4. Starts here and grows with later milestones.
   Covers NFR-1, NFR-5. Verify: a green run on the branch.
-- [ ] **8.2 Docker.** Test first: a script that starts the container, makes a round trip
+- [x] **8.2 Docker.** Test first: a script that starts the container, makes a round trip
   through the web page and the command line, and checks that the port is local only.
   After: 7.4. Covers NFR-1, NFR-4. Verify: that script on Linux and on Windows.
-- [ ] **8.3 README.** Instructions for Linux, WSL and Docker, each run exactly as
+- [x] **8.3 README.** Instructions for Linux, WSL and Docker, each run exactly as
   written. After: 8.2. Covers NFR-1. Verify: every command run from a clean copy.
 
 ## Milestone 9: measurements
@@ -181,7 +181,7 @@ Outcome: real results from the owner's computer.
 
 - [x] **9.1 WSL or Docker.** Short comparison, then choose one and record why.
   After: 8.3. Covers NFR-6. The owner plugs the computer in and leaves it idle.
-- [ ] **9.2 Final measurements.** The full set in specs 9. After: 9.1. Covers FR-14,
+- [x] **9.2 Final measurements.** The full set in specs 9. After: 9.1. Covers FR-14,
   NFR-6. Verify: the CSV has every setting with 5 runs.
 
 ## Milestone 10: verification, pull request and review
