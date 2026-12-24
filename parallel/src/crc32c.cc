@@ -9,8 +9,8 @@ namespace {
 
 using Tables = std::array<std::array<uint32_t, 256>, 8>;
 
-// Slice-by-8: eight bytes per step, so that the checksum does not cost more time
-// than Snappy itself.
+// Slice-by-8: eight bytes per step, so that the checksum does not cost more
+// time than Snappy itself.
 Tables MakeTables() {
   Tables t{};
   for (uint32_t i = 0; i < 256; ++i) {

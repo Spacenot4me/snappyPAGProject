@@ -24,6 +24,7 @@ endfunction()
 # Everything that needs no MPI, so that unit tests can use it directly.
 add_library(psnappy_core STATIC
   src/crc32c.cc
+  src/frame_index.cc
   src/framing.cc)
 target_include_directories(psnappy_core PUBLIC src)
 target_link_libraries(psnappy_core PUBLIC snappy)
