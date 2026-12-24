@@ -64,6 +64,7 @@ add_executable(unit_tests
   tests/unit/frame_size_limit_test.cc
   tests/unit/frame_test.cc
   tests/unit/options_test.cc
+  tests/unit/ordered_output_test.cc
   tests/unit/stream_header_test.cc)
 target_link_libraries(unit_tests PRIVATE psnappy_core GTest::gtest_main)
 psnappy_warnings(unit_tests)
