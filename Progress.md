@@ -10,13 +10,12 @@
 | Next task | 11.1 Report |
 | Completed tasks | Milestones 0 to 9 |
 | Remaining tasks | 10.3 and milestone 11 |
-| Review status | Round 1: 0 Critical, 0 High, 4 Medium, 8 Low. All are fixed or described in `parallel/README.md`. Round 2 follows. |
+| Review status | Round 1: 0 Critical, 0 High, 4 Medium, 8 Low. All are fixed or described in `parallel/README.md`. Round 2: 0 Critical, 0 High, 1 Medium (a missing test), 9 Low. Fixed, or listed below as known limits. |
 
 ## Next steps
 
-1. Independent review, round 2.
-2. Docker check on Windows with the final code.
-3. Report and slides, outside this repository.
+1. Docker check on Windows with the final code.
+2. The owner's decision about the pull request.
 
 ## Decisions
 
@@ -44,11 +43,11 @@ Seen on the development container: Ubuntu 24.04, 4 cores, GCC 13.3, CMake 3.28, 
 | Check | Result |
 | --- | --- |
 | Google's `snappy_unittest`, release build | 25 passed. Google ships 1 more disabled (`DISABLED_MoreThan4GB`). |
-| Unit tests | 50 passed |
-| Whole program tests, without the large file | 134 passed |
+| Unit tests | 53 passed |
+| Whole program tests, without the large file | 137 passed |
 | Frozen check from pull request 1 | 5 passed (1, 2, 3, 4 and 8 processes) |
 | File of 2148 MiB with 4 processes | Round trip identical. Peak memory at most 17 MiB per rank when compressing and 18 MiB when decompressing, against 17 and 17 MiB for 256 MiB. |
-| Web page: requests, safety, real browser, small benchmark | 38 passed |
+| Web page: requests, safety, real browser, small benchmark | 41 passed |
 | Docker check, as root and as another user | 8 of 8 passed |
 | README commands for Linux and Docker, in a clean copy | All worked, except `apt` and `playwright install`, which were not repeated |
 | All five jobs of the `parallel` workflow on GitHub | Green at commit 22d4112 |
@@ -67,6 +66,9 @@ Tests that passed at once were shown to fail with a deliberate, uncommitted mist
 | File that appeared during the work | No check before the rename |
 | Damaged file in memory mode | Error of a batch ignored |
 | Benchmark notices wrong decompression | No comparison of the files |
+| Interrupted upload frees the page | Job not discarded |
+| Upload of unknown size | No check of the request |
+| Phases belong to the slowest process | `MPI_MIN` instead of `MPI_MAX` |
 
 ### Final measurements
 
@@ -140,6 +142,10 @@ container, gave medians within 4 % of each other, in both directions.
   delays `mpirun` on that computer is not proven. A direct `mpirun` is still affected.
 - WSL and Docker show the i5-13500H as 8 cores with 2 threads each, so the default there
   is 8 processes instead of 12. Measurements must name the process counts.
+- Left open after the second review, all Low: a constructed file of millions of empty frames
+  needs more memory than its size, output names near the length limit fail, a failing
+  `close` has no test, and there is no `fsync` before the final rename. The first, second
+  and fourth are described in `parallel/README.md`.
 - Google's own `riscv64-qemu-test` workflow fails on GitHub, because a package that it
   installs no longer exists. This is not caused by our change.
 - Speedup bends after 4 processes, and random data gets slower with more. Possible reasons,
