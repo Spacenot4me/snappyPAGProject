@@ -152,7 +152,7 @@ Outcome: everything in the approved summary works in a browser.
 - [x] **7.1 Settings and jobs.** Test first: upload, status and download for both
   operations, invalid settings, and errors from the program shown as text. After: 4.2,
   5.1. Covers FR-15, FR-16. Verify: WEB.
-- [ ] **7.2 Limits and safety.** Test first: over 1 GiB refused, a second job refused,
+- [x] **7.2 Limits and safety.** Test first: over 1 GiB refused, a second job refused,
   uploads and old results deleted, listening on the local address only, requests from
   other websites refused, and strange file names harmless. After: 7.1. Covers FR-15,
   NFR-4. Verify: WEB.
