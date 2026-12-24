@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Usage: psnappy-bench run FOLDER [options], or psnappy-bench plot FOLDER"""
+
+import sys
+
+from psnappy_tools.bench import main
+
+sys.exit(main())

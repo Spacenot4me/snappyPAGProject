@@ -1,0 +1,205 @@
+"""Measures psnappy and draws graphs. See specs.md, section 6.5."""
+
+import argparse
+import csv
+import filecmp
+import json
+import os
+import platform
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from . import plot
+from .launcher import LaunchError, build_command, find_program, physical_cores
+from .samples import write_sample
+
+DEFAULT_BATCH = 16
+
+
+class BenchmarkError(Exception):
+    """A run failed, so the measurements cannot be used."""
+
+
+def run_psnappy(ranks, *arguments):
+    """Runs the program once and returns the values of its result line."""
+    result = subprocess.run(
+        build_command(arguments, ranks), check=False, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise BenchmarkError(result.stderr.strip() or "psnappy failed")
+    return dict(pair.split("=", 1) for pair in result.stdout.split())
+
+
+def measure_file(folder, kind, size_mib, settings, report):
+    """Yields one row per run for one input file."""
+    source, packed, restored = (folder / n for n in ("input", "packed", "restored"))
+    write_sample(source, kind, size_mib * 2**20)
+
+    # Not measured: proves the round trip and fills the system's file cache.
+    most = max(settings["processes"])
+    run_psnappy(most, "compress", source, packed, "--force")
+    run_psnappy(most, "decompress", packed, restored, "--force")
+    if not filecmp.cmp(source, restored, shallow=False):
+        raise BenchmarkError("the restored file differs from the original")
+
+    cases = [(ranks, DEFAULT_BATCH) for ranks in settings["processes"]]
+    if size_mib == max(settings["sizes"]):
+        extra = [b for b in settings["batches"] if b != DEFAULT_BATCH]
+        cases += [(most, batch) for batch in extra]
+
+    # Repeats are the outer loop, so that a slow moment of the computer does not
+    # hit all runs of one case.
+    for repeat in range(1, settings["repeats"] + 1):
+        report(f"{kind}, {size_mib} MiB, repeat {repeat} of {settings['repeats']}")
+        for ranks, batch in cases:
+            for mode in settings["modes"]:
+                extra = ["--in-memory"] if mode == "memory" else []
+                for op, files in (
+                    ("compress", (source, folder / "output")),
+                    ("decompress", (packed, folder / "output")),
+                ):
+                    values = run_psnappy(
+                        ranks, op, *files, "--force", "--batch", batch, *extra
+                    )
+                    yield {
+                        "kind": kind,
+                        "size_mib": size_mib,
+                        "repeat": repeat,
+                        **values,
+                    }
+    for path in folder.iterdir():
+        path.unlink()
+
+
+def first_line(*command):
+    try:
+        result = subprocess.run(command, check=True, capture_output=True, text=True)
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return (result.stdout.splitlines() or ["unknown"])[0]
+
+
+def processor_name():
+    for line in Path("/proc/cpuinfo").read_text().splitlines():
+        if line.startswith("model name"):
+            return line.split(":", 1)[1].strip()
+    return platform.machine()
+
+
+def environment():
+    """Where the measurements ran, because virtual machines affect them."""
+    names = []
+    if Path("/.dockerenv").exists():
+        names.append("Docker")
+    if "microsoft" in platform.release().lower():
+        names.append("WSL 2")
+    return " in ".join(names) or "Linux"
+
+
+def describe_system(settings):
+    pages = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    release = platform.freedesktop_os_release()
+    return {
+        "processor": processor_name(),
+        "physical_cores": physical_cores(),
+        "logical_processors": len(os.sched_getaffinity(0)),
+        "memory_gib": round(pages / 2**30, 1),
+        "operating_system": f"{release['PRETTY_NAME']}, Linux {platform.release()}",
+        "environment": environment(),
+        "open_mpi": first_line("mpirun", "--version"),
+        "python": platform.python_version(),
+        "program": find_program(),
+        "settings": settings,
+    }
+
+
+def run_benchmark(folder, settings, work_folder=None, report=lambda text: None):
+    """Measures everything, then saves the results and the graphs in `folder`."""
+    results = folder / "results.csv"
+    if results.exists():
+        raise BenchmarkError(f"'{results}' already exists, choose another folder")
+    folder.mkdir(parents=True, exist_ok=True)
+    system = describe_system(settings)
+    rows = []
+    with tempfile.TemporaryDirectory(prefix="psnappy-", dir=work_folder) as work:
+        for kind in settings["kinds"]:
+            for size_mib in settings["sizes"]:
+                rows += measure_file(Path(work), kind, size_mib, settings, report)
+    (folder / "system.json").write_text(json.dumps(system, indent=2) + "\n")
+    with results.open("w", newline="") as file:
+        writer = csv.DictWriter(file, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return plot.draw(folder)
+
+
+def numbers(text):
+    values = sorted({int(part) for part in text.split(",")})
+    if values[0] < 1:
+        raise ValueError
+    return values
+
+
+def number(text):
+    return numbers(text)[0]
+
+
+def names_from(allowed):
+    def names(text):
+        values = text.split(",")
+        if not set(values) <= set(allowed):
+            raise ValueError
+        return values
+
+    return names
+
+
+def default_processes():
+    """1, 2, 4, ... and the number of physical cores."""
+    cores = physical_cores()
+    return sorted({2**i for i in range(cores.bit_length())} | {cores})
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(prog="psnappy-bench")
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run", help="measure and draw graphs")
+    run.add_argument("folder", type=Path, help="new folder for the results")
+    run.add_argument("--sizes", type=numbers, default=[16, 64, 256, 1024], help="MiB")
+    run.add_argument("--kinds", type=names_from(plot.KINDS), default=list(plot.KINDS))
+    run.add_argument("--modes", type=names_from(plot.MODES), default=list(plot.MODES))
+    run.add_argument("--processes", type=numbers, default=default_processes())
+    run.add_argument("--repeats", type=number, default=5)
+    run.add_argument(
+        "--batches",
+        type=numbers,
+        default=[1, 4, 16, 64, 256],
+        help="batch sizes to compare on the largest file with the most processes",
+    )
+    run.add_argument("--work-folder", type=Path, help="place for temporary files")
+    draw = commands.add_parser("plot", help="draw the graphs again")
+    draw.add_argument("folder", type=Path, help="folder with results.csv")
+    return parser.parse_args()
+
+
+def main():
+    arguments = parse_arguments()
+    try:
+        if arguments.command == "plot":
+            paths = plot.draw(arguments.folder)
+        else:
+            keys = ("sizes", "kinds", "modes", "processes", "repeats", "batches")
+            paths = run_benchmark(
+                arguments.folder,
+                {key: getattr(arguments, key) for key in keys},
+                arguments.work_folder,
+                lambda text: print(text, file=sys.stderr, flush=True),
+            )
+    except (BenchmarkError, LaunchError, OSError) as error:
+        print(f"psnappy-bench: error: {error}", file=sys.stderr)
+        return 1
+    for path in paths:
+        print(path)
+    return 0
