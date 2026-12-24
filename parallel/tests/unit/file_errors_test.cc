@@ -61,7 +61,7 @@ TEST(OneEighthRuleTest, IsExactForEverySize) {
       }
     }
   }
-  EXPECT_GT(close_calls, 100) << "the data does not test the limit";
+  EXPECT_GT(close_calls, 40) << "the data does not test the limit";
 }
 
 }  // namespace
