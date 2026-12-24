@@ -86,6 +86,11 @@ psnappy-run [-n PROCESSES] decompress INPUT OUTPUT [options]
 A successful run prints one line of `key=value` pairs with sizes, time and speed. An
 error prints one line, returns a failing exit code and leaves no output file.
 
+With `--force`, the old file is replaced only after the new one is complete. The new file
+keeps the permissions of the old one. A link as the output is replaced by a normal file.
+If the program is killed, a file with a name like `OUTPUT.1234.part` can remain. It is
+safe to delete.
+
 `psnappy-run` starts `build/parallel/bin/psnappy` with `mpirun`. You can also do that
 yourself.
 
@@ -149,5 +154,7 @@ container.
 - Open MPI waits only 2 seconds for its processes to say goodbye. On a very busy computer
   it can therefore report a failure after the job is complete. `psnappy-run`, the web page
   and the benchmark recognise this. A direct `mpirun` still returns a failing exit code.
+- Memory does not grow with the size of the original file. Decompression keeps 16 bytes
+  for each frame of the `.sz` file, which matters only for files with very small chunks.
 - Matches between two chunks are not used, so the file is slightly larger than one
   compressed without chunks.

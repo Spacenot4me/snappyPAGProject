@@ -2,19 +2,19 @@
 
 ## Status
 
-**Phase 4, implementation.** `specs.md` and `plan.md` are approved.
+**Phase 7, independent review.** `specs.md` and `plan.md` are approved.
 
 | | |
 | --- | --- |
-| Current task | 10.1 Full verification |
-| Next task | 10.2 Pull request |
+| Current task | 10.3 Independent review |
+| Next task | 11.1 Report |
 | Completed tasks | Milestones 0 to 9 |
-| Remaining tasks | Milestones 10 and 11 |
-| Review status | Not started. It follows the pull request. |
+| Remaining tasks | 10.3 and milestone 11 |
+| Review status | Round 1: 0 Critical, 0 High, 4 Medium, 8 Low. All are fixed or described in `parallel/README.md`. Round 2 follows. |
 
 ## Next steps
 
-1. Pull request, then the independent review.
+1. Independent review, round 2.
 2. Docker check on Windows with the final code.
 3. Report and slides, outside this repository.
 
@@ -44,11 +44,11 @@ Seen on the development container: Ubuntu 24.04, 4 cores, GCC 13.3, CMake 3.28, 
 | Check | Result |
 | --- | --- |
 | Google's `snappy_unittest`, release build | 25 passed. Google ships 1 more disabled (`DISABLED_MoreThan4GB`). |
-| Unit tests | 34 passed |
-| Whole program tests, without the large file | 116 passed |
+| Unit tests | 50 passed |
+| Whole program tests, without the large file | 134 passed |
 | Frozen check from pull request 1 | 5 passed (1, 2, 3, 4 and 8 processes) |
 | File of 2148 MiB with 4 processes | Round trip identical. Peak memory at most 17 MiB per rank when compressing and 18 MiB when decompressing, against 17 and 17 MiB for 256 MiB. |
-| Web page: requests, safety, real browser, small benchmark | 36 passed |
+| Web page: requests, safety, real browser, small benchmark | 38 passed |
 | Docker check, as root and as another user | 8 of 8 passed |
 | README commands for Linux and Docker, in a clean copy | All worked, except `apt` and `playwright install`, which were not repeated |
 | All five jobs of the `parallel` workflow on GitHub | Green at commit 22d4112 |
@@ -62,6 +62,11 @@ Tests that passed at once were shown to fail with a deliberate, uncommitted mist
 | Files of other tools | Skippable or uncompressed frames not handled |
 | Failure keeps the old file, and leaves nothing behind | Temporary file not deleted |
 | Constant memory | Whole file kept in memory |
+| Fast ranks wait for a slow one | `MPI_Isend` instead of `MPI_Issend` |
+| Loaded batches in memory mode | Every batch taken from the first one |
+| File that appeared during the work | No check before the rename |
+| Damaged file in memory mode | Error of a batch ignored |
+| Benchmark notices wrong decompression | No comparison of the files |
 
 ### Final measurements
 
@@ -84,6 +89,10 @@ values below are the median seconds for 1024 MiB with batch size 16.
 A Windows background download used 0.3 to 0.7 of a core during the end of the text runs
 and the start of the random runs. Absolute times may be too high. Each repeat goes
 through all process counts, so the comparison between them is less affected.
+
+The fixes after the review do not change the speed measurably. Seven runs of the old and
+the new program in turns, with 512 MiB of text and 4 processes on the development
+container, gave medians within 4 % of each other, in both directions.
 
 ## Requirements and evidence
 

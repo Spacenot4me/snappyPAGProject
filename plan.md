@@ -188,10 +188,10 @@ Outcome: real results from the owner's computer.
 
 Outcome: a reviewed pull request that waits for the owner.
 
-- [ ] **10.1 Full verification.** Every command above from a clean copy, plus GOOGLE,
+- [x] **10.1 Full verification.** Every command above from a clean copy, plus GOOGLE,
   every acceptance criterion and the requirements table. After: 9.2. Covers AC-1 to
   AC-9.
-- [ ] **10.2 Pull request.** With the content listed in `AGENTS.md`. After: 10.1.
+- [x] **10.2 Pull request.** With the content listed in `AGENTS.md`. After: 10.1.
 - [ ] **10.3 Independent review.** Fix confirmed findings test-first and repeat until no
   Critical or High finding is open. Repeat 9.2 if a fix can change the speed.
   After: 10.2.
