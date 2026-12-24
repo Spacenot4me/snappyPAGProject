@@ -1,0 +1,2 @@
+# Scripts with Windows line endings do not start in Docker or WSL.
+* text=auto eol=lf
