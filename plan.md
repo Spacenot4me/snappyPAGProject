@@ -192,7 +192,7 @@ Outcome: a reviewed pull request that waits for the owner.
   every acceptance criterion and the requirements table. After: 9.2. Covers AC-1 to
   AC-9.
 - [x] **10.2 Pull request.** With the content listed in `AGENTS.md`. After: 10.1.
-- [ ] **10.3 Independent review.** Fix confirmed findings test-first and repeat until no
+- [x] **10.3 Independent review.** Fix confirmed findings test-first and repeat until no
   Critical or High finding is open. Repeat 9.2 if a fix can change the speed.
   After: 10.2.
 
@@ -200,8 +200,8 @@ Outcome: a reviewed pull request that waits for the owner.
 
 Outcome: documents ready to send. They stay out of this repository.
 
-- [ ] **11.1 Report.** PDF, English, at most 3 A4 pages. After: 10.3.
-- [ ] **11.2 Slides.** PDF, editable PowerPoint and Obsidian friendly Markdown, with new
+- [x] **11.1 Report.** PDF, English, at most 3 A4 pages. After: 10.3.
+- [x] **11.2 Slides.** PDF, editable PowerPoint and Obsidian friendly Markdown, with new
   images and few words. After: 11.1.
-- [ ] **11.3 Final report to the owner.** Results, evidence, limitations and Definition
+- [x] **11.3 Final report to the owner.** Results, evidence, limitations and Definition
   of Done status. After: 11.2.

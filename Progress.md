@@ -2,20 +2,19 @@
 
 ## Status
 
-**Phase 7, independent review.** `specs.md` and `plan.md` are approved.
+**Phase 8, final report.** `specs.md` and `plan.md` are approved.
 
 | | |
 | --- | --- |
-| Current task | 10.3 Independent review |
-| Next task | 11.1 Report |
-| Completed tasks | Milestones 0 to 9 |
-| Remaining tasks | 10.3 and milestone 11 |
+| Current task | Waiting for the owner |
+| Next task | None |
+| Completed tasks | All of `plan.md` |
+| Remaining tasks | The owner's decision about merging |
 | Review status | Round 1: 0 Critical, 0 High, 4 Medium, 8 Low. All are fixed or described in `parallel/README.md`. Round 2: 0 Critical, 0 High, 1 Medium (a missing test), 9 Low. Fixed, or listed below as known limits. |
 
 ## Next steps
 
-1. Docker check on Windows with the final code.
-2. The owner's decision about the pull request.
+The owner reads the report and the slides and decides about the pull request.
 
 ## Decisions
 
@@ -48,9 +47,9 @@ Seen on the development container: Ubuntu 24.04, 4 cores, GCC 13.3, CMake 3.28, 
 | Frozen check from pull request 1 | 5 passed (1, 2, 3, 4 and 8 processes) |
 | File of 2148 MiB with 4 processes | Round trip identical. Peak memory at most 17 MiB per rank when compressing and 18 MiB when decompressing, against 17 and 17 MiB for 256 MiB. |
 | Web page: requests, safety, real browser, small benchmark | 41 passed |
-| Docker check, as root and as another user | 8 of 8 passed |
+| Docker check, as root and as another user on Linux, and on Windows | 8 of 8 passed |
 | README commands for Linux and Docker, in a clean copy | All worked, except `apt` and `playwright install`, which were not repeated |
-| All five jobs of the `parallel` workflow on GitHub | Green at commit 22d4112 |
+| All five jobs of the `parallel` workflow on GitHub | Green at commit 64e3b08 |
 | Address and undefined behaviour sanitizers | Unit tests and 33 whole program tests passed |
 
 Tests that passed at once were shown to fail with a deliberate, uncommitted mistake:
@@ -117,7 +116,7 @@ container, gave medians within 4 % of each other, in both directions.
 | FR-15 | Web page: upload, operation, settings | `test_page.py`, `test_jobs.py`, `test_safety.py` | Pass | Real browser |
 | FR-16 | Web page: results, errors, download | `test_page.py`, `test_jobs.py` | Pass | Real browser |
 | FR-17 | Web page: small benchmark | `test_page.py`, `test_small_benchmark.py` | Pass | Real browser |
-| NFR-1 | Linux, WSL and Docker on Windows and Linux | `check_docker.py`, tests in WSL | Pass | Windows: 8 of 8 at commit 22d4112. WSL: 39 and 112 tests at d8ad6cb |
+| NFR-1 | Linux, WSL and Docker on Windows and Linux | `check_docker.py`, tests in WSL | Pass | Windows: 8 of 8 at commit 64e3b08, the final code. WSL: 39 and 112 tests at d8ad6cb |
 | NFR-2 | Over 1 GiB with constant memory | `test_large_file.py` | Pass | 2148 MiB, at most 18 MiB per rank |
 | NFR-3 | Google's files unchanged | `git diff --stat origin/main...HEAD` | Pass | Only `parallel/`, five documents and one workflow |
 | NFR-4 | Local page, one job, uploads deleted | `test_safety.py`, `check_docker.py` | Pass | |
