@@ -27,6 +27,12 @@ size_t MaxFrameSize(size_t chunk_size);
 // chunk is stored uncompressed when Snappy saves less than one eighth of it.
 size_t EncodeFrame(const char* chunk, size_t size, char* out);
 
+// Restores one chunk from a data frame. `body` is everything after the frame
+// header, and `out` has room for kMaxChunkSize bytes. Returns what is wrong
+// with the frame, or an empty string.
+std::string DecodeFrame(uint8_t type, const char* body, size_t size, char* out,
+                        size_t* out_size);
+
 }  // namespace psnappy
 
 #endif  // PSNAPPY_FRAMING_H_
