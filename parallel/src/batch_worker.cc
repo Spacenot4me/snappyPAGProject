@@ -12,75 +12,88 @@ Compressor::Compressor(const InputFile& input, uint64_t file_size,
     : input_(input),
       file_size_(file_size),
       plan_(plan),
-      chunk_size_(chunk_size),
-      raw_(new char[size_t{plan.max_chunk_count()} * chunk_size]) {}
+      chunk_size_(chunk_size) {}
+
+uint64_t Compressor::Offset(uint64_t k) const {
+  return plan_.first_chunk(k) * chunk_size_;
+}
+
+size_t Compressor::Bytes(uint64_t k) const {
+  const uint64_t full = uint64_t{plan_.chunk_count(k)} * chunk_size_;
+  return static_cast<size_t>(std::min(full, file_size_ - Offset(k)));
+}
+
+std::string Compressor::Load(uint64_t k, Buffer* raw) const {
+  raw->Reserve(Bytes(k));
+  return input_.ReadAt(Offset(k), Bytes(k), raw->data());
+}
+
+std::string Compressor::Convert(uint64_t k, const Buffer& raw, char* out,
+                                size_t* out_size) const {
+  const size_t bytes = Bytes(k);
+  *out_size = 0;
+  for (size_t at = 0; at < bytes; at += chunk_size_) {
+    const size_t size = std::min<size_t>(chunk_size_, bytes - at);
+    *out_size += EncodeFrame(raw.data() + at, size, out + *out_size);
+  }
+  return "";
+}
 
 size_t Compressor::max_result() const {
   return plan_.max_chunk_count() * MaxFrameSize(chunk_size_);
 }
 
-std::string Compressor::Process(uint64_t k, char* out, size_t* out_size) {
-  const uint64_t begin = plan_.first_chunk(k) * chunk_size_;
-  const size_t bytes = static_cast<size_t>(std::min<uint64_t>(
-      uint64_t{plan_.chunk_count(k)} * chunk_size_, file_size_ - begin));
-  std::string error = input_.ReadAt(begin, bytes, raw_.get());
-  if (!error.empty()) return error;
-
-  *out_size = 0;
-  for (size_t at = 0; at < bytes; at += chunk_size_) {
-    const size_t size = std::min<size_t>(chunk_size_, bytes - at);
-    *out_size += EncodeFrame(raw_.get() + at, size, out + *out_size);
-  }
-  return "";
+uint64_t Compressor::ResultLimit(uint64_t k, const Buffer&) const {
+  return Bytes(k) +
+         uint64_t{plan_.chunk_count(k)} * (kFrameHeaderSize + kChecksumSize);
 }
 
 Decompressor::Decompressor(const InputFile& input, const BatchPlan& plan,
                            std::vector<Frame> frames)
     : input_(input), plan_(plan), frames_(std::move(frames)) {}
 
-size_t Decompressor::max_result() const {
-  return plan_.max_chunk_count() * kMaxChunkSize;
+const Frame* Decompressor::Begin(uint64_t k) const {
+  // All earlier batches of this rank are full.
+  return frames_.data() + plan_.batches_before(k) * plan_.batch();
 }
 
-// Places the frame bodies one after another in `raw_`.
-std::string Decompressor::Read(const Frame* begin, const Frame* end) {
+const Frame* Decompressor::End(uint64_t k) const {
+  return Begin(k) + plan_.chunk_count(k);
+}
+
+// Places the frame bodies one after another, with a gap of one frame header.
+std::string Decompressor::Load(uint64_t k, Buffer* raw) const {
   size_t total = 0;
-  for (const Frame* f = begin; f != end; ++f) total += f->size;
-  if (raw_.size() < total + kFrameHeaderSize * (end - begin)) {
-    raw_.resize(total + kFrameHeaderSize * (end - begin));
+  for (const Frame* f = Begin(k); f != End(k); ++f) {
+    total += f->size + kFrameHeaderSize;
   }
+  raw->Reserve(total);
   // Usually nothing lies between the frames, and one read gets all of them.
-  size_t at = 0;
-  while (begin != end) {
-    const Frame* last = begin;
-    while (last + 1 != end &&
+  char* target = raw->data();
+  for (const Frame* first = Begin(k); first != End(k);) {
+    const Frame* last = first;
+    while (last + 1 != End(k) &&
            last[1].offset == last->offset + last->size + kFrameHeaderSize) {
       ++last;
     }
     const size_t size =
-        static_cast<size_t>(last->offset + last->size - begin->offset);
-    std::string error = input_.ReadAt(begin->offset, size, raw_.data() + at);
+        static_cast<size_t>(last->offset + last->size - first->offset);
+    std::string error = input_.ReadAt(first->offset, size, target);
     if (!error.empty()) return error;
-    at += size + kFrameHeaderSize;
-    begin = last + 1;
+    target += size + kFrameHeaderSize;
+    first = last + 1;
   }
   return "";
 }
 
-std::string Decompressor::Process(uint64_t k, char* out, size_t* out_size) {
-  // All earlier batches of this rank are full.
-  const Frame* const begin =
-      frames_.data() + plan_.batches_before(k) * plan_.batch();
-  const Frame* const end = begin + plan_.chunk_count(k);
-  std::string error = Read(begin, end);
-  if (!error.empty()) return error;
-
+std::string Decompressor::Convert(uint64_t k, const Buffer& raw, char* out,
+                                  size_t* out_size) const {
   *out_size = 0;
-  const char* body = raw_.data();
-  for (const Frame* f = begin; f != end; ++f) {
+  const char* body = raw.data();
+  for (const Frame* f = Begin(k); f != End(k); ++f) {
     size_t size = 0;
-    error = DecodeFrame(static_cast<uint8_t>(f->type), body, f->size,
-                        out + *out_size, &size);
+    const std::string error = DecodeFrame(static_cast<uint8_t>(f->type), body,
+                                          f->size, out + *out_size, &size);
     if (!error.empty()) {
       return error + " in the frame at byte " +
              std::to_string(f->offset - kFrameHeaderSize) + " of '" +
@@ -90,6 +103,20 @@ std::string Decompressor::Process(uint64_t k, char* out, size_t* out_size) {
     body += f->size + kFrameHeaderSize;
   }
   return "";
+}
+
+size_t Decompressor::max_result() const {
+  return plan_.max_chunk_count() * kMaxChunkSize;
+}
+
+uint64_t Decompressor::ResultLimit(uint64_t k, const Buffer& raw) const {
+  uint64_t total = 0;
+  const char* body = raw.data();
+  for (const Frame* f = Begin(k); f != End(k); ++f) {
+    total += DecodedSize(static_cast<uint8_t>(f->type), body, f->size);
+    body += f->size + kFrameHeaderSize;
+  }
+  return total;
 }
 
 }  // namespace psnappy

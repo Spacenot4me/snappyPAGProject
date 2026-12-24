@@ -17,6 +17,7 @@ class BatchPlan {
   BatchPlan(uint64_t chunks, uint32_t batch, int ranks)
       : chunks_(chunks), batch_(batch), ranks_(ranks) {}
 
+  int ranks() const { return ranks_; }
   uint32_t batch() const { return batch_; }
   uint64_t batch_count() const { return ChunkCount(chunks_, batch_); }
 

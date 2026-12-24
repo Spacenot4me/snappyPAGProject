@@ -34,6 +34,16 @@ size_t EncodeFrame(const char* chunk, size_t size, char* out) {
   return kFrameHeaderSize + kChecksumSize + stored;
 }
 
+size_t DecodedSize(uint8_t type, const char* body, size_t size) {
+  if (size < kChecksumSize) return 0;
+  size_t length = size - kChecksumSize;
+  if (type == kCompressedFrame &&
+      !snappy::GetUncompressedLength(body + kChecksumSize, length, &length)) {
+    return 0;
+  }
+  return length > kMaxChunkSize ? 0 : length;
+}
+
 std::string DecodeFrame(uint8_t type, const char* body, size_t size, char* out,
                         size_t* out_size) {
   if (size < kChecksumSize) return "frame is too short";

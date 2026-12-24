@@ -27,6 +27,10 @@ size_t MaxFrameSize(size_t chunk_size);
 // chunk is stored uncompressed when Snappy saves less than one eighth of it.
 size_t EncodeFrame(const char* chunk, size_t size, char* out);
 
+// The original size that a data frame claims to have, or 0 if DecodeFrame would
+// reject the frame because of its size.
+size_t DecodedSize(uint8_t type, const char* body, size_t size);
+
 // Restores one chunk from a data frame. `body` is everything after the frame
 // header, and `out` has room for kMaxChunkSize bytes. Returns what is wrong
 // with the frame, or an empty string.
