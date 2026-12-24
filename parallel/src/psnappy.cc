@@ -22,6 +22,7 @@
 #include "frame_index.h"
 #include "framing.h"
 #include "options.h"
+#include "ordered_output.h"
 
 namespace psnappy {
 namespace {
@@ -163,10 +164,13 @@ std::string WriteBatches(const Options& options, const BatchPlan& plan,
   if (options.compress) {
     error = output->Write(StreamHeader().data(), StreamHeader().size());
   }
-  for (uint64_t k = 0; error.empty() && k < plan.batch_count(); ++k) {
-    size_t size = 0;
-    error = GetBatch(plan, k, source, buffer, &size, report);
-    if (error.empty()) error = output->Write(buffer, size);
+  if (error.empty()) {
+    error = PutInOrder(
+        plan,
+        [&](uint64_t k, size_t* size) {
+          return GetBatch(plan, k, source, buffer, size, report);
+        },
+        [&](size_t size) { return output->Write(buffer, size); });
   }
   if (error.empty()) error = output->Close();
   report->elapsed = Now() - start;
@@ -184,15 +188,17 @@ std::string CollectBatches(const Options& options, const BatchPlan& plan,
     total = StreamHeader().size();
     std::memcpy(memory, StreamHeader().data(), total);
   }
-  for (uint64_t k = 0; k < plan.batch_count(); ++k) {
-    size_t size = 0;
-    const std::string error =
-        GetBatch(plan, k, source, memory + total, &size, report);
-    if (!error.empty()) return error;
-    total += size;
-  }
+  std::string error = PutInOrder(
+      plan,
+      [&](uint64_t k, size_t* size) {
+        return GetBatch(plan, k, source, memory + total, size, report);
+      },
+      [&](size_t size) {
+        total += size;
+        return std::string();
+      });
   report->elapsed = Now() - start;
-  std::string error = output->Write(memory, total);
+  if (error.empty()) error = output->Write(memory, total);
   if (error.empty()) error = output->Close();
   if (error.empty()) error = output->Finish();
   report->write = 0;  // Not part of the measured time.
