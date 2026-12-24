@@ -22,6 +22,24 @@ std::string SystemProblem(const std::string& action, const std::string& path) {
   return Problem(action, path, std::strerror(errno));
 }
 
+bool IsTaken(const std::string& path) {
+  struct stat info;
+  return lstat(path.c_str(), &info) == 0;
+}
+
+// Like rename, but fails with EEXIST instead of replacing a file.
+int RenameToNewName(const std::string& from, const std::string& to) {
+  const int result =
+      renameat2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE);
+  if (result == 0 || (errno != EINVAL && errno != ENOSYS)) return result;
+  // Some file systems, such as Windows drives in WSL, cannot do it in one step.
+  if (IsTaken(to)) {
+    errno = EEXIST;
+    return -1;
+  }
+  return rename(from.c_str(), to.c_str());
+}
+
 }  // namespace
 
 InputFile::~InputFile() {
@@ -30,7 +48,8 @@ InputFile::~InputFile() {
 
 std::string InputFile::Open(const std::string& path) {
   path_ = path;
-  fd_ = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+  // Without O_NONBLOCK, a pipe would block here until somebody writes to it.
+  fd_ = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
   struct stat info;
   if (fd_ < 0 || fstat(fd_, &info) != 0) {
     open_error_ = SystemProblem("open", path);
@@ -73,18 +92,38 @@ std::string OutputFile::Open(const std::string& path, const InputFile& input,
   path_ = path;
   replace_ = replace;
   struct stat info;
-  if (stat(path.c_str(), &info) == 0) {
+  const bool exists = stat(path.c_str(), &info) == 0;
+  if (exists) {
     if (input.IsSameFile(info)) {
       return Problem("create", path, "input and output are the same file");
     }
     if (!S_ISREG(info.st_mode)) return Problem("create", path, "not a file");
     if (!replace) return Problem("create", path, kExists);
+  } else if (!replace && IsTaken(path)) {
+    return Problem("create", path, kExists);  // A link to a missing file.
   }
-  const std::string name = path + "." + std::to_string(getpid()) + ".part";
-  fd_ = open(name.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
-  if (fd_ < 0) return SystemProblem("create", path);
-  temporary_ = name;
-  return "";
+  std::string error = CreateTemporary();
+  if (error.empty() && exists && fchmod(fd_, info.st_mode & 0777) != 0) {
+    error = SystemProblem("create", path);
+  }
+  return error;
+}
+
+std::string OutputFile::CreateTemporary() {
+  const std::string start = path_ + "." + std::to_string(getpid());
+  // The name is taken if a process with the same number was killed here, or if
+  // it runs in another container.
+  for (int i = 0; i < 100; ++i) {
+    const std::string name =
+        start + (i == 0 ? "" : "." + std::to_string(i)) + ".part";
+    fd_ = open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    if (fd_ >= 0) {
+      temporary_ = name;
+      return "";
+    }
+    if (errno != EEXIST) break;
+  }
+  return SystemProblem("create", path_);
 }
 
 std::string OutputFile::Write(const char* data, size_t size) {
@@ -105,13 +144,13 @@ std::string OutputFile::Close() {
 }
 
 std::string OutputFile::Finish() {
+  const int result = replace_ ? rename(temporary_.c_str(), path_.c_str())
+                              : RenameToNewName(temporary_, path_);
   // The file may have appeared while this program was working.
-  if (!replace_ && access(path_.c_str(), F_OK) == 0) {
+  if (result != 0 && !replace_ && errno == EEXIST) {
     return Problem("create", path_, kExists);
   }
-  if (rename(temporary_.c_str(), path_.c_str()) != 0) {
-    return SystemProblem("create", path_);
-  }
+  if (result != 0) return SystemProblem("create", path_);
   temporary_.clear();
   return "";
 }

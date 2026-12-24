@@ -54,23 +54,27 @@ void SendBatches(const BatchPlan& plan, size_t max_result, int rank,
                  BatchSource* source) {
   // Two buffers: one travels while the next is filled. Synchronous sends finish
   // only when rank 0 receives, so even small messages cannot pile up there.
-  Buffer buffers[2] = {Buffer(max_result), Buffer(max_result)};
+  Buffer buffers[2];
+  std::string error = CatchNoMemory([&] {
+    for (Buffer& buffer : buffers) buffer.Reserve(max_result);
+    return "";
+  });
   MPI_Request requests[2] = {MPI_REQUEST_NULL, MPI_REQUEST_NULL};
   int slot = 0;
   for (uint64_t k = static_cast<uint64_t>(rank);
-       k < plan.batch_count() && !StopRequested();
+       error.empty() && k < plan.batch_count() && !StopRequested();
        k += static_cast<uint64_t>(plan.ranks())) {
     MPI_Wait(&requests[slot], MPI_STATUS_IGNORE);
     size_t size = 0;
-    const std::string error = source->Process(k, buffers[slot].data(), &size);
-    if (!error.empty()) {
-      MPI_Send(error.data(), static_cast<int>(error.size()), MPI_CHAR, 0,
-               kErrorTag, MPI_COMM_WORLD);
-      break;
-    }
+    error = source->Process(k, buffers[slot].data(), &size);
+    if (!error.empty()) break;
     MPI_Issend(buffers[slot].data(), static_cast<int>(size), MPI_CHAR, 0,
                kBatchTag, MPI_COMM_WORLD, &requests[slot]);
     slot = 1 - slot;
+  }
+  if (!error.empty()) {
+    MPI_Send(error.data(), static_cast<int>(error.size()), MPI_CHAR, 0,
+             kErrorTag, MPI_COMM_WORLD);
   }
   MPI_Waitall(2, requests, MPI_STATUSES_IGNORE);
   MPI_Send(nullptr, 0, MPI_CHAR, 0, kDoneTag, MPI_COMM_WORLD);
@@ -352,7 +356,18 @@ int Main(int argc, char** argv) {
     error += std::string("\n") + kUsage;
     exit_code = 2;
   } else {
-    error = Run(options, rank, ranks);
+    bool finished = false;
+    error = CatchNoMemory([&] {
+      std::string problem = Run(options, rank, ranks);
+      finished = true;
+      return problem;
+    });
+    if (!finished) {
+      // The other ranks may wait for this one for ever. Run has already deleted
+      // the temporary file, if this is rank 0.
+      std::fprintf(stderr, "psnappy: error: %s\n", error.c_str());
+      MPI_Abort(MPI_COMM_WORLD, 1);
+    }
     if (!error.empty()) {
       error += "\n";
       exit_code = 1;

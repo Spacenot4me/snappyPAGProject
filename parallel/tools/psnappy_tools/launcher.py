@@ -17,7 +17,11 @@ MPI_TEXT = re.compile(r"^-{40,}\n.*?^-{40,}\n", re.DOTALL | re.MULTILINE)
 
 
 class LaunchError(Exception):
-    """A setting is invalid or a program is missing."""
+    """A program is missing."""
+
+
+class SettingError(Exception):
+    """A setting is invalid."""
 
 
 def read_layout():
@@ -132,8 +136,10 @@ def split_ranks(arguments):
         if arguments[i] == "-n":
             i += 1
             value = arguments[i] if i < len(arguments) else ""
-            if not (value.isascii() and value.isdigit() and int(value) > 0):
-                raise LaunchError("-n must be a whole number of at least 1")
+            # More digits are never useful, and int() refuses thousands of them.
+            valid = value.isascii() and value.isdigit() and len(value) <= 9
+            if not (valid and int(value) > 0):
+                raise SettingError("-n must be a whole number of at least 1")
             ranks = int(value)
         else:
             rest.append(arguments[i])
@@ -142,8 +148,11 @@ def split_ranks(arguments):
 
 
 def stop_on_signals():
-    """Turns signals into exceptions, so that run() can end the job first."""
-    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    """Turns signals into exceptions, so that running jobs and files are removed."""
+    numbers = [signal.SIGTERM, signal.SIGINT]
+    if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:  # Set by nohup.
+        numbers.append(signal.SIGHUP)
+    for number in numbers:
         signal.signal(number, lambda number, _: sys.exit(128 + number))
 
 
@@ -152,9 +161,9 @@ def main():
     try:
         ranks, arguments = split_ranks(sys.argv[1:])
         code, output, errors = run(arguments, ranks)
-    except LaunchError as error:
+    except (LaunchError, SettingError) as error:
         print(f"psnappy: error: {error}", file=sys.stderr)
-        return 2
+        return 2 if isinstance(error, SettingError) else 1
     sys.stdout.write(output)
     sys.stderr.write(errors)
     return code

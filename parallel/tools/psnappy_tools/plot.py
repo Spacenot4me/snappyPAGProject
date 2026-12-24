@@ -202,6 +202,10 @@ def draw_phases(cases, where):
     return figure
 
 
+class PlotError(Exception):
+    """There is nothing to draw."""
+
+
 def make_figures(rows):
     """Returns {name: figure} for everything that the rows contain."""
     summaries = summarize(rows)
@@ -244,6 +248,8 @@ def draw(folder):
     """Draws all graphs next to results.csv and returns their paths."""
     with (folder / "results.csv").open(newline="") as file:
         rows = list(csv.DictReader(file))
+    if not rows:
+        raise PlotError(f"'{file.name}' has no measurements")
     paths = []
     for name, figure in make_figures(rows).items():
         path = folder / f"{name}.png"

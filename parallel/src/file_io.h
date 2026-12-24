@@ -45,7 +45,8 @@ class OutputFile {
   OutputFile(const OutputFile&) = delete;
   OutputFile& operator=(const OutputFile&) = delete;
 
-  // Fails if `path` is the input file, or exists and `replace` is false.
+  // Fails if `path` is the input file, or exists and `replace` is false. A
+  // replaced file hands on its permissions.
   std::string Open(const std::string& path, const InputFile& input,
                    bool replace);
   std::string Write(const char* data, size_t size);
@@ -53,6 +54,8 @@ class OutputFile {
   std::string Finish();
 
  private:
+  std::string CreateTemporary();
+
   std::string path_;
   std::string temporary_;
   bool replace_ = false;

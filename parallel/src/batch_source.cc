@@ -16,7 +16,8 @@ uint64_t BatchSource::Preload(int rank) {
   for (uint64_t k = static_cast<uint64_t>(rank); k < plan_.batch_count();
        k += static_cast<uint64_t>(plan_.ranks())) {
     batches_.emplace_back();
-    preload_error_ = worker_.Load(k, &batches_.back());
+    preload_error_ =
+        CatchNoMemory([&] { return worker_.Load(k, &batches_.back()); });
     if (!preload_error_.empty()) return 0;
     limit += worker_.ResultLimit(k, batches_.back());
   }
@@ -30,7 +31,7 @@ std::string BatchSource::Process(uint64_t k, char* out, size_t* out_size) {
     raw = &batches_[plan_.batches_before(k)];
   } else {
     const double start = Now();
-    std::string error = worker_.Load(k, &raw_);
+    std::string error = CatchNoMemory([&] { return worker_.Load(k, &raw_); });
     read_seconds_ += Now() - start;
     if (!error.empty()) return error;
   }

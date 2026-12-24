@@ -129,8 +129,8 @@ class Jobs:
         with self.lock:
             self.stopped = True
             process = self.process
-        if process is None:
-            return
+        if process is None or process.returncode is not None:
+            return  # The number of an ended process may belong to another one.
         with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGTERM)
             for _ in range(100):

@@ -186,7 +186,7 @@ def numbers(text):
 
 
 def number(text):
-    return numbers(text)[0]
+    return numbers(str(int(text)))[0]
 
 
 def names_from(allowed):
@@ -194,7 +194,7 @@ def names_from(allowed):
         values = text.split(",")
         if not set(values) <= set(allowed):
             raise ValueError
-        return values
+        return list(dict.fromkeys(values))
 
     return names
 
@@ -249,7 +249,7 @@ def main():
                 arguments.work_folder,
                 lambda text: print(text, file=sys.stderr, flush=True),
             )
-    except (BenchmarkError, launcher.LaunchError, OSError) as error:
+    except (BenchmarkError, launcher.LaunchError, plot.PlotError, OSError) as error:
         print(f"psnappy-bench: error: {error}", file=sys.stderr)
         return 1
     for path in paths:

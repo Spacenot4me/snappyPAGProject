@@ -5,7 +5,6 @@ import argparse
 import logging
 import os
 import shutil
-import signal
 import sys
 import tempfile
 from pathlib import Path
@@ -17,7 +16,7 @@ TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 
 from jobs import BusyError, Jobs
-from psnappy_tools.launcher import physical_cores
+from psnappy_tools.launcher import physical_cores, stop_on_signals
 
 GIB = 2**30
 MAX_CHUNK_KIB = 64
@@ -198,7 +197,7 @@ def main():
     )
     arguments = parser.parse_args()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    stop_on_signals()
     with tempfile.TemporaryDirectory(
         prefix="psnappy-web-", ignore_cleanup_errors=True
     ) as folder:

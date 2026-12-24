@@ -20,6 +20,9 @@ std::string IndexFrames(uint64_t file_size, const ReadAt& read,
   const std::string& identifier = StreamHeader();
   if (file_size < identifier.size()) return "not a Snappy framed (.sz) file";
 
+  // Larger frames cannot come from a chunk of at most 64 KiB, and accepting
+  // them would let a damaged file decide how much memory is used.
+  const size_t largest = MaxFrameSize(kMaxChunkSize) - kFrameHeaderSize;
   uint64_t position = 0;
   while (position < file_size) {
     const uint64_t left = file_size - position;
@@ -48,6 +51,7 @@ std::string IndexFrames(uint64_t file_size, const ReadAt& read,
     } else if (left - sizeof(header) < size) {
       return At("incomplete frame", position);
     } else if (type == kCompressedFrame || type == kUncompressedFrame) {
+      if (size > largest) return At("frame is too large", position);
       frames->push_back({body, size, type});
     } else if (type < kFirstSkippable) {
       return At("unsupported frame type", position);

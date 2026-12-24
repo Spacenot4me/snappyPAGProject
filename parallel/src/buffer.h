@@ -4,6 +4,8 @@
 
 #include <cstddef>
 #include <memory>
+#include <new>
+#include <string>
 
 namespace psnappy {
 
@@ -27,6 +29,16 @@ class Buffer {
   std::unique_ptr<char[]> data_;
   size_t capacity_ = 0;
 };
+
+// Runs `action` and reports missing memory like any other error.
+template <typename Action>
+std::string CatchNoMemory(Action action) {
+  try {
+    return action();
+  } catch (const std::bad_alloc&) {
+    return "not enough memory";
+  }
+}
 
 }  // namespace psnappy
 
