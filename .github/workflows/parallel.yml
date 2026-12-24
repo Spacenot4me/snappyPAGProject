@@ -1,0 +1,54 @@
+# Tests of the MPI program in parallel/. Google's own workflow is build.yml.
+name: parallel
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - name: format, unit and prototype tests
+          run: |
+            # decode_frame_test.cc was frozen before it was formatted.
+            clang-format --style=Google --dry-run --Werror $(git ls-files \
+              'parallel/src/*' 'parallel/tests/unit/*' | grep -v decode_frame_test)
+            ruff format --check parallel parallel/tools/psnappy-run
+            ruff check parallel parallel/tools/psnappy-run
+            ctest --test-dir build/parallel --output-on-failure -j 2
+        - name: whole program tests
+          run: python3 -m pytest parallel/tests/e2e -m "not large"
+        - name: memory and undefined behaviour checks
+          flags: -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-O1 -fsanitize=address,undefined -fno-sanitize-recover=all"
+          run: |
+            # Open MPI itself does not free everything at the end.
+            export ASAN_OPTIONS=detect_leaks=0
+            ctest --test-dir build/parallel -L unit --output-on-failure
+            python3 -m pytest parallel/tests/e2e/test_damaged_input.py \
+              parallel/tests/e2e/test_other_tools.py \
+              parallel/tests/e2e/test_output_file.py \
+              parallel/tests/e2e/test_result_line.py
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: true
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install Open MPI and Python packages
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y openmpi-bin libopenmpi-dev clang-format
+        python3 -m pip install -r parallel/requirements-dev.txt
+    - name: Build
+      run: |
+        cmake -S parallel -B build/parallel ${{ matrix.flags }}
+        cmake --build build/parallel -j
+    - name: Test
+      run: ${{ matrix.run }}

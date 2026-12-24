@@ -42,7 +42,7 @@ parallel/
 
 Outcome: an empty project that builds and runs one test.
 
-- [ ] **0.1 Build and test setup.** Test first: a GoogleTest that calls a missing
+- [x] **0.1 Build and test setup.** Test first: a GoogleTest that calls a missing
   `StreamHeader()` and expects the 10 bytes from `framing_format.txt`. Then the CMake
   project, with warnings treated as errors for our code only. After: none.
   Covers FR-1, NFR-3, NFR-5. Verify: BUILD, UNIT.
@@ -51,16 +51,16 @@ Outcome: an empty project that builds and runs one test.
 
 Outcome: correct frames in memory, without MPI.
 
-- [ ] **1.1 Masked CRC-32C.** Test first: the published RFC 3720 values, an empty
+- [x] **1.1 Masked CRC-32C.** Test first: the published RFC 3720 values, an empty
   input, and the same data at different lengths and alignments. After: 0.1.
   Covers FR-1. Verify: UNIT.
-- [ ] **1.2 Write a frame.** Test first: header bytes and length for data that
+- [x] **1.2 Write a frame.** Test first: header bytes and length for data that
   compresses, data that does not, 1 byte, and exactly 64 KiB. After: 1.1.
   Covers FR-1, FR-5. Verify: UNIT.
-- [ ] **1.3 Read a frame.** Test first: every frame from 1.2 comes back. Wrong
+- [x] **1.3 Read a frame.** Test first: every frame from 1.2 comes back. Wrong
   checksum, bad Snappy data, short body and more than 64 KiB are rejected with a
   reason. After: 1.2. Covers FR-2, FR-8. Verify: UNIT.
-- [ ] **1.4 Index frames.** Test first: data, padding, skippable and repeated
+- [x] **1.4 Index frames.** Test first: data, padding, skippable and repeated
   identifier frames. Reserved types, cut headers, cut bodies and a missing
   identifier are rejected with their position. After: 1.3. Covers FR-2, FR-8,
   FR-11. Verify: UNIT.
@@ -69,16 +69,16 @@ Outcome: correct frames in memory, without MPI.
 
 Outcome: `psnappy compress` works at any process count.
 
-- [ ] **2.1 Divide the work.** Test first: for many file sizes, chunk sizes, batch
+- [x] **2.1 Divide the work.** Test first: for many file sizes, chunk sizes, batch
   sizes and process counts, every chunk belongs to exactly one rank, in the order of
   specs 5.1. Includes 0 chunks and fewer batches than ranks. After: 0.1.
   Covers FR-5, FR-6, FR-7. Verify: UNIT.
-- [ ] **2.2 Options.** Test first: valid commands, defaults and each invalid value.
+- [x] **2.2 Options.** Test first: valid commands, defaults and each invalid value.
   After: 0.1. Covers FR-5, FR-6, FR-8. Verify: UNIT.
-- [ ] **2.3 Compress with MPI.** Test first: at 1, 2, 3, 4 and 8 processes,
+- [x] **2.3 Compress with MPI.** Test first: at 1, 2, 3, 4 and 8 processes,
   `cramjam` turns our file back into the input, for the sizes in specs 7. After: 1.2,
   2.1, 2.2. Covers FR-1, FR-7, FR-11. Verify: E2E.
-- [ ] **2.4 Same file every time.** Test first: identical `.sz` files across process
+- [x] **2.4 Same file every time.** Test first: identical `.sz` files across process
   counts, batch sizes and repeated runs, for each tested chunk size. After: 2.3.
   Covers FR-3, FR-5, FR-6. Verify: E2E.
 
@@ -90,16 +90,16 @@ record it in `Progress.md`.
 
 Outcome: full round trip, compatible with other tools.
 
-- [ ] **3.1 Decompress with MPI.** Test first: round trip at every tested process
+- [x] **3.1 Decompress with MPI.** Test first: round trip at every tested process
   count, chunk size and batch size. After: 1.3, 1.4, 2.4. Covers FR-2, FR-7, FR-11.
   Verify: E2E.
-- [ ] **3.2 Files from other tools.** Test first: files made by `cramjam`, and files
+- [x] **3.2 Files from other tools.** Test first: files made by `cramjam`, and files
   with padding, skippable frames and joined streams. After: 3.1. Covers FR-2.
   Verify: E2E.
-- [ ] **3.3 Damaged input.** Test first: changed bytes, cut files and wrong formats,
+- [x] **3.3 Damaged input.** Test first: changed bytes, cut files and wrong formats,
   with the damage on rank 0 and on another rank. Error, exit code 1, no output, no
   hang. After: 3.1. Covers FR-8, FR-9. Verify: E2E.
-- [ ] **3.4 Prototype check.** Copy `check_roundtrip.cmake` and `make_test_data.cc`
+- [x] **3.4 Prototype check.** Copy `check_roundtrip.cmake` and `make_test_data.cc`
   from pull request 1 unchanged and register them with ctest. After: 3.3.
   Covers FR-1, FR-2, FR-3, FR-8. Verify: PROTO, and the files are identical to the
   ones on the pull request 1 branch.
@@ -108,11 +108,11 @@ Outcome: full round trip, compatible with other tools.
 
 Outcome: strict behaviour and a default process count.
 
-- [ ] **4.1 Protect output files.** Test first: refusal without `--force`,
+- [x] **4.1 Protect output files.** Test first: refusal without `--force`,
   replacement with it, the old file kept after a failure, input equal to output
   refused, and no temporary file after an error. After: 3.3. Covers FR-9, FR-10.
   Verify: E2E.
-- [ ] **4.2 Launcher.** Test first: core counts from recorded processor layouts,
+- [x] **4.2 Launcher.** Test first: core counts from recorded processor layouts,
   including fast and slow cores mixed, the `-n` option, paths with spaces, and exit
   codes passed through. After: 2.3. Covers FR-4, NFR-1. Verify: E2E.
 
@@ -120,13 +120,13 @@ Outcome: strict behaviour and a default process count.
 
 Outcome: trustworthy numbers and bounded memory.
 
-- [ ] **5.1 Result line.** Test first: every key from specs 6.2 is present, sizes match
+- [x] **5.1 Result line.** Test first: every key from specs 6.2 is present, sizes match
   the files, and the speed follows from size and time. After: 3.1. Covers FR-12,
   NFR-6. Verify: E2E.
-- [ ] **5.2 In-memory mode.** Test first: correct output, `mode=memory`, and zero
+- [x] **5.2 In-memory mode.** Test first: correct output, `mode=memory`, and zero
   read and write time inside the measured part. After: 5.1. Covers FR-13.
   Verify: E2E.
-- [ ] **5.3 Large file and memory.** Test first: a round trip over 1 GiB, and peak
+- [x] **5.3 Large file and memory.** Test first: a round trip over 1 GiB, and peak
   memory compared with 256 MiB, using the limit in AC-6. After: 4.1. Covers FR-1,
   NFR-2. Verify: LARGE.
 

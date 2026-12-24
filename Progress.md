@@ -2,21 +2,20 @@
 
 ## Status
 
-**Phase 3, project documents.** The requirements are approved. `specs.md` and
-`plan.md` are waiting for the owner's approval. No production code has been written.
+**Phase 4, implementation.** `specs.md` and `plan.md` are approved.
 
 | | |
 | --- | --- |
-| Current task | Owner approval of `specs.md` and `plan.md` |
-| Next task | 0.1 Build and test setup |
-| Completed tasks | None. The interview and the requirements summary are finished. |
-| Remaining tasks | All tasks in `plan.md`, 0.1 to 11.3 |
+| Current task | 8.1 GitHub tests, first part |
+| Next task | 6.1 Benchmark files |
+| Completed tasks | Milestones 0 to 5 |
+| Remaining tasks | Milestones 6 to 11 |
 | Review status | Not started. It follows the pull request. |
 
 ## Next steps
 
-1. The owner approves or changes `specs.md` (section 11 first) and `plan.md`.
-2. Start task 0.1 with a failing test.
+1. Benchmark and graphs, then the web page and Docker.
+2. Measurements on the owner's computer.
 
 ## Decisions
 
@@ -31,24 +30,39 @@
 | Web page is local and only starts the program | No hosting, and timings come from the same program as the command line. |
 | Existing files are replaced only with `--force` | Prevents losing a file by mistake. |
 | No required speedup | Disk speed and mixed fast and slow cores could make correct code miss a fixed number. |
+| Ranks end through messages instead of `MPI_Abort` after an error | `MPI_Abort` made Open MPI print internal warnings after our error text. |
+| Processes are not tied to cores | Works on any computer and in containers. Tying them can fail where cores are limited. |
 | A test is frozen when it is committed after failing for the right reason | Owner's choice. Typos in a new test can still be corrected before that. |
 
 ## Test and benchmark results
 
-Checked on Ubuntu 24.04 with GCC 13.3, CMake 3.28 and Open MPI 4.1.6, before any code
-of this project:
+Seen on the development container: Ubuntu 24.04, 4 cores, GCC 13.3, CMake 3.28, Open MPI
+4.1.6.
 
 | Check | Result |
 | --- | --- |
 | Google's `snappy_unittest`, release build | 25 passed. Google ships 1 more disabled (`DISABLED_MoreThan4GB`). |
-| `cramjam` 2.15.1 reads a file written by the prototype | Original bytes recovered |
-| Prototype reads a file written by `cramjam` | Original bytes recovered |
+| Unit tests | 34 passed |
+| Whole program tests, without the large file | 70 passed |
+| Frozen check from pull request 1 | 5 passed (1, 2, 3, 4 and 8 processes) |
+| File of 2148 MiB with 4 processes | Round trip identical. Peak memory at most 17 MiB per rank when compressing and 18 MiB when decompressing, against 17 and 17 MiB for 256 MiB. |
+| Address and undefined behaviour sanitizers | Unit tests and 33 whole program tests passed |
 
-The last two show that the reference library suits the tests. They say nothing about the
-new program. There are no benchmark results yet.
+Tests that passed at once were shown to fail with a deliberate, uncommitted mistake:
+
+| Test | Mistake that makes it fail |
+| --- | --- |
+| Same file for every process count and batch size | Rank 0 takes batches in order of arrival |
+| Files of other tools | Skippable or uncompressed frames not handled |
+| Failure keeps the old file, and leaves nothing behind | Temporary file not deleted |
+| Constant memory | Whole file kept in memory |
+
+There are no benchmark results yet.
 
 ## Known issues and blockers
 
+- `tests/unit/decode_frame_test.cc` was committed before it was formatted. It is frozen, so
+  the format check leaves it out.
 - Docker has not been tried yet. The development container has no running Docker service,
   so task 8.2 needs GitHub's machines and the owner's computer.
 - Speedup will probably bend after 4 processes on the owner's computer, because 8 of its

@@ -47,6 +47,13 @@ cmake -S . -B build/google && cmake --build build/google -j
 build/google/snappy_unittest
 ```
 
+Python packages for the tests and tools, in a virtual environment:
+
+```sh
+python3 -m venv parallel/.venv && . parallel/.venv/bin/activate
+pip install -r parallel/requirements-dev.txt
+```
+
 The commands for our code are in the table at the top of `plan.md`. They work once
 the task named beside each one is done. When one starts to work, keep that table
 and `parallel/README.md` correct.
