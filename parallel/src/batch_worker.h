@@ -28,13 +28,14 @@ class BatchWorker {
 
 class Compressor : public BatchWorker {
  public:
-  Compressor(const InputFile& input, const BatchPlan& plan,
+  Compressor(const InputFile& input, uint64_t file_size, const BatchPlan& plan,
              uint32_t chunk_size);
   size_t max_result() const override;
   std::string Process(uint64_t k, char* out, size_t* out_size) override;
 
  private:
   const InputFile& input_;
+  const uint64_t file_size_;
   const BatchPlan plan_;
   const uint32_t chunk_size_;
   const std::unique_ptr<char[]> raw_;

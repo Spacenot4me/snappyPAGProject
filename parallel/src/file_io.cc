@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 
 namespace psnappy {
@@ -29,13 +30,19 @@ std::string InputFile::Open(const std::string& path) {
   path_ = path;
   fd_ = open(path.c_str(), O_RDONLY | O_CLOEXEC);
   struct stat info;
-  if (fd_ < 0 || fstat(fd_, &info) != 0) return SystemProblem("open", path);
-  if (!S_ISREG(info.st_mode)) return Problem("open", path, "not a file");
-  size_ = static_cast<uint64_t>(info.st_size);
-  return "";
+  if (fd_ < 0 || fstat(fd_, &info) != 0) {
+    open_error_ = SystemProblem("open", path);
+  } else if (!S_ISREG(info.st_mode)) {
+    open_error_ = Problem("open", path, "not a file");
+  } else {
+    size_ = static_cast<uint64_t>(info.st_size);
+    open_error_.clear();
+  }
+  return open_error_;
 }
 
 std::string InputFile::ReadAt(uint64_t offset, size_t size, char* out) const {
+  if (!open_error_.empty()) return open_error_;
   while (size > 0) {
     const ssize_t count = pread(fd_, out, size, static_cast<off_t>(offset));
     if (count < 0 && errno == EINTR) continue;
@@ -50,12 +57,16 @@ std::string InputFile::ReadAt(uint64_t offset, size_t size, char* out) const {
 
 OutputFile::~OutputFile() {
   if (fd_ >= 0) close(fd_);
+  if (!temporary_.empty()) unlink(temporary_.c_str());
 }
 
 std::string OutputFile::Open(const std::string& path) {
   path_ = path;
-  fd_ = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
-  return fd_ < 0 ? SystemProblem("create", path) : "";
+  const std::string name = path + "." + std::to_string(getpid()) + ".part";
+  fd_ = open(name.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+  if (fd_ < 0) return SystemProblem("create", path);
+  temporary_ = name;
+  return "";
 }
 
 std::string OutputFile::Write(const char* data, size_t size) {
@@ -73,6 +84,14 @@ std::string OutputFile::Close() {
   const int result = close(fd_);
   fd_ = -1;
   return result != 0 ? SystemProblem("write", path_) : "";
+}
+
+std::string OutputFile::Finish() {
+  if (rename(temporary_.c_str(), path_.c_str()) != 0) {
+    return SystemProblem("create", path_);
+  }
+  temporary_.clear();
+  return "";
 }
 
 }  // namespace psnappy

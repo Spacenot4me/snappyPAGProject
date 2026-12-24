@@ -20,18 +20,21 @@ class InputFile {
   const std::string& path() const { return path_; }
   uint64_t size() const { return size_; }
 
-  // Reads exactly `size` bytes at `offset`.
+  // Reads exactly `size` bytes at `offset`. Repeats the error of a failed Open.
   std::string ReadAt(uint64_t offset, size_t size, char* out) const;
 
  private:
   std::string path_;
+  std::string open_error_ = "file is not open";
   int fd_ = -1;
   uint64_t size_ = 0;
 };
 
+// Writes to a temporary file that gets its final name only when it is complete.
 class OutputFile {
  public:
   OutputFile() = default;
+  // Deletes the temporary file unless Finish succeeded.
   ~OutputFile();
   OutputFile(const OutputFile&) = delete;
   OutputFile& operator=(const OutputFile&) = delete;
@@ -39,9 +42,11 @@ class OutputFile {
   std::string Open(const std::string& path);
   std::string Write(const char* data, size_t size);
   std::string Close();
+  std::string Finish();
 
  private:
   std::string path_;
+  std::string temporary_;
   int fd_ = -1;
 };
 
