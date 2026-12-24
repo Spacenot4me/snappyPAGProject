@@ -146,8 +146,8 @@ container.
 - Rank 0 writes the whole output, so a slow disk limits the speedup.
 - Small files gain little, because starting the processes takes about a second and is
   not part of the reported time.
-- Open MPI waits only 2 seconds for its own processes to say goodbye. On a computer that
-  is stuck for longer at that moment, for example with a busy disk, `psnappy-run` can
-  return a failing exit code after the result line. The output file is complete then.
+- Open MPI waits only 2 seconds for its processes to say goodbye. On a very busy computer
+  it can therefore report a failure after the job is complete. `psnappy-run`, the web page
+  and the benchmark recognise this. A direct `mpirun` still returns a failing exit code.
 - Matches between two chunks are not used, so the file is slightly larger than one
   compressed without chunks.

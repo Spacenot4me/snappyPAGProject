@@ -179,7 +179,7 @@ Outcome: one start command, and tests at every push.
 
 Outcome: real results from the owner's computer.
 
-- [ ] **9.1 WSL or Docker.** Short comparison, then choose one and record why.
+- [x] **9.1 WSL or Docker.** Short comparison, then choose one and record why.
   After: 8.3. Covers NFR-6. The owner plugs the computer in and leaves it idle.
 - [ ] **9.2 Final measurements.** The full set in specs 9. After: 9.1. Covers FR-14,
   NFR-6. Verify: the CSV has every setting with 5 runs.

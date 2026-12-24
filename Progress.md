@@ -6,9 +6,9 @@
 
 | | |
 | --- | --- |
-| Current task | 9.1 WSL or Docker, waiting for free disk space on the owner's computer |
-| Next task | 9.2 Final measurements |
-| Completed tasks | Milestones 0 to 7, task 8.1 |
+| Current task | 9.2 Final measurements, to be repeated |
+| Next task | 10.1 Full verification |
+| Completed tasks | Milestones 0 to 7, tasks 8.1 and 9.1 |
 | Remaining tasks | Milestones 8 to 11 |
 | Review status | Not started. It follows the pull request. |
 
@@ -30,6 +30,7 @@
 | Existing files are replaced only with `--force` | Prevents losing a file by mistake. |
 | No required speedup | Disk speed and mixed fast and slow cores could make correct code miss a fixed number. |
 | Ranks end through messages instead of `MPI_Abort` after an error | `MPI_Abort` made Open MPI print internal warnings after our error text. |
+| Final measurements in WSL, not in Docker | Both were about equally fast. In WSL the benchmark can watch drive C:. |
 | Processes are not tied to cores | Works on any computer and in containers. Tying them can fail where cores are limited. |
 | A test is frozen when it is committed after failing for the right reason | Owner's choice. Typos in a new test can still be corrected before that. |
 
@@ -72,13 +73,16 @@ There are no benchmark results yet.
 - On the owner's computer, the Docker check passed (8 of 8) and the program ran in WSL.
   The README's test section was not run in WSL, because it needs a password.
 - Drive C: of the owner's computer became full during a stress test that wrote the same
-  file again and again. No final measurements exist yet. The benchmark now deletes the
-  old output before each run and watches the free space. On the development container
-  this lowered the data written by 12 runs of 256 MiB from 2816 to 0 MiB.
-- 1 of 84 runs in Docker there returned an error after its result line. PMIx, a part of
-  Open MPI, waits 2 seconds for `mpirun` when a rank ends. Stopping `mpirun` for 3 seconds
-  at that moment gives the same message. What delayed it on that computer is not proven.
-  A busy disk is likely.
+  file again and again. The benchmark now deletes the old output before each run and
+  watches the free space. Measuring then took 3.3 GB of that drive.
+- The first final measurement was incomplete and disturbed by a screensaver. It will be
+  repeated.
+- PMIx, a part of Open MPI, waits 2 seconds for `mpirun` when a rank ends. On the owner's
+  busy computer this gave a failing exit code after the work was complete, once in Docker
+  and probably once in WSL. `tests/e2e/slow_goodbye.c` reproduces it by stopping `mpirun`
+  for 4 seconds. `psnappy-run` now returns success when the result line was printed and
+  `mpirun` names exactly this reason. Crashes and other exit codes stay failures. What
+  delays `mpirun` on that computer is not proven. A direct `mpirun` is still affected.
 - WSL and Docker show the i5-13500H as 8 cores with 2 threads each, so the default there
   is 8 processes instead of 12. Measurements must name the process counts.
 - Google's own `riscv64-qemu-test` workflow fails on GitHub, because a package that it

@@ -1,12 +1,19 @@
 """Starts the MPI program with one process per physical core by default."""
 
 import os
+import re
 import shutil
+import signal
+import subprocess
 import sys
 from pathlib import Path
 
 CPU_FOLDER = Path("/sys/devices/system/cpu")
 BUILD_FOLDER = Path(__file__).resolve().parents[3] / "build" / "parallel" / "bin"
+
+
+# Open MPI frames each of its own explanations with two dashed lines.
+MPI_TEXT = re.compile(r"^-{40,}\n.*?^-{40,}\n", re.DOTALL | re.MULTILINE)
 
 
 class LaunchError(Exception):
@@ -56,8 +63,6 @@ def build_command(arguments, ranks=None):
         raise LaunchError("mpirun is missing, install Open MPI first")
     return [
         "mpirun",
-        # Hides Open MPI's own text after an error that psnappy has explained.
-        "--quiet",
         # Allows more processes than cores. The system may move processes freely.
         "--oversubscribe",
         "--bind-to",
@@ -67,6 +72,48 @@ def build_command(arguments, ranks=None):
         find_program(),
         *map(str, arguments),
     ]
+
+
+def only_ended_slowly(output, errors):
+    """Tells whether mpirun reports a failure although the job is complete.
+
+    When a process ends, PMIx, a part of Open MPI, waits 2 seconds for mpirun. If the
+    computer is too busy for that, mpirun says that the process ended improperly.
+    psnappy prints its result line only when the output file is complete, and a
+    process that crashes or returns an error gets a different message from mpirun.
+    """
+    return output.startswith("op=") and "exiting improperly" in errors
+
+
+def judge(code, output, errors):
+    """Returns the exit code and the error text for the user."""
+    if code == 0:
+        return 0, errors
+    if only_ended_slowly(output, errors):
+        return 0, ""
+    if "psnappy: error: " in errors:
+        # Open MPI's own text adds nothing to an error that psnappy has explained.
+        return code, MPI_TEXT.sub("", errors).lstrip("\n")
+    return code, f"psnappy: error: the program ended unexpectedly\n{errors}"
+
+
+def run(arguments, ranks=None):
+    """Runs psnappy and returns its exit code, output and error text."""
+    process = subprocess.Popen(
+        build_command(arguments, ranks),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+    )
+    try:
+        output, errors = process.communicate()
+    except BaseException:
+        process.terminate()  # mpirun then ends all processes of the job.
+        process.wait()
+        raise
+    code, errors = judge(process.returncode, output, errors)
+    return code, output, errors
 
 
 def split_ranks(arguments):
@@ -91,10 +138,16 @@ def split_ranks(arguments):
 
 
 def main():
+    # Ends the job too when only this program is asked to stop.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     try:
         ranks, arguments = split_ranks(sys.argv[1:])
-        command = build_command(arguments, ranks)
+        code, output, errors = run(arguments, ranks)
     except LaunchError as error:
         print(f"psnappy: error: {error}", file=sys.stderr)
         return 2
-    os.execvp(command[0], command)
+    except KeyboardInterrupt:
+        return 128 + signal.SIGINT
+    sys.stdout.write(output)
+    sys.stderr.write(errors)
+    return code

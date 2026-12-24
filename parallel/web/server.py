@@ -17,11 +17,7 @@ TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 
 from jobs import BusyError, Jobs
-from psnappy_tools.launcher import (
-    LaunchError,
-    build_command,
-    physical_cores,
-)
+from psnappy_tools.launcher import physical_cores
 
 GIB = 2**30
 MAX_CHUNK_KIB = 64
@@ -115,10 +111,6 @@ def create_app(folder, max_upload=GIB):
     def show_busy(_):
         return jsonify(error="another job is running, wait until it ends"), 409
 
-    @app.errorhandler(LaunchError)
-    def show_launch_error(error):
-        return jsonify(error=str(error)), 500
-
     def find(job_id):
         return jobs.find(job_id) or abort(404, "this job does not exist any more")
 
@@ -152,10 +144,10 @@ def create_app(folder, max_upload=GIB):
             with job.upload.open("wb") as file:
                 shutil.copyfileobj(request.stream, file, 2**20)
             job.download_name = result_name(operation, job.name)
-            arguments = [operation, job.upload, job.output, "--batch", batch]
+            command = [sys.executable, TOOLS / "psnappy-run", "-n", str(ranks)]
+            command += [operation, job.upload, job.output, "--batch", str(batch)]
             if operation == "compress":
-                arguments += ["--chunk-size", chunk_kib]
-            command = build_command(arguments, ranks)
+                command += ["--chunk-size", str(chunk_kib)]
         except BaseException:
             jobs.discard(job)
             raise

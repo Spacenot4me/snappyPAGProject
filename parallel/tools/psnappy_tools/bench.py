@@ -12,8 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import plot
-from .launcher import LaunchError, build_command, find_program, physical_cores
+from . import launcher, plot
 from .samples import write_sample
 
 DEFAULT_BATCH = 16
@@ -25,17 +24,16 @@ class BenchmarkError(Exception):
 
 def run_psnappy(ranks, *arguments):
     """Runs the program once and returns the values of its result line."""
-    result = subprocess.run(
-        build_command(arguments, ranks), check=False, capture_output=True, text=True
-    )
-    if result.returncode != 0:
-        reason = result.stderr.strip() or "psnappy printed no error"
+    code, output, errors = launcher.run(arguments, ranks)
+    if code != 0:
+        sys.stderr.write(output + errors)  # Everything that can help to explain it.
+        reason = (errors.strip() or "psnappy printed no error").splitlines()[0]
         plural = "" if ranks == 1 else "es"
         raise BenchmarkError(
             f"{arguments[0]} with {ranks} process{plural} "
-            f"failed with exit code {result.returncode}: {reason}"
+            f"failed with exit code {code}: {reason}"
         )
-    return dict(pair.split("=", 1) for pair in result.stdout.split())
+    return dict(pair.split("=", 1) for pair in output.split())
 
 
 def free_bytes(folder):
@@ -133,14 +131,14 @@ def describe_system(settings):
     release = platform.freedesktop_os_release()
     return {
         "processor": processor_name(),
-        "physical_cores": physical_cores(),
+        "physical_cores": launcher.physical_cores(),
         "logical_processors": len(os.sched_getaffinity(0)),
         "memory_gib": round(pages / 2**30, 1),
         "operating_system": f"{release['PRETTY_NAME']}, Linux {platform.release()}",
         "environment": environment(),
         "open_mpi": first_line("mpirun", "--version"),
         "python": platform.python_version(),
-        "program": find_program(),
+        "program": launcher.find_program(),
         "settings": settings,
     }
 
@@ -203,7 +201,7 @@ def names_from(allowed):
 
 def default_processes():
     """1, 2, 4, ... and the number of physical cores."""
-    cores = physical_cores()
+    cores = launcher.physical_cores()
     return sorted({2**i for i in range(cores.bit_length())} | {cores})
 
 
@@ -250,7 +248,7 @@ def main():
                 arguments.work_folder,
                 lambda text: print(text, file=sys.stderr, flush=True),
             )
-    except (BenchmarkError, LaunchError, OSError) as error:
+    except (BenchmarkError, launcher.LaunchError, OSError) as error:
         print(f"psnappy-bench: error: {error}", file=sys.stderr)
         return 1
     for path in paths:
