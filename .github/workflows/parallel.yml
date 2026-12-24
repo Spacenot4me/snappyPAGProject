@@ -19,11 +19,15 @@ jobs:
             # decode_frame_test.cc was frozen before it was formatted.
             clang-format --style=Google --dry-run --Werror $(git ls-files \
               'parallel/src/*' 'parallel/tests/unit/*' | grep -v decode_frame_test)
-            ruff format --check parallel parallel/tools/psnappy-run
-            ruff check parallel parallel/tools/psnappy-run
+            ruff format --check parallel parallel/tools/psnappy-*
+            ruff check parallel parallel/tools/psnappy-*
             ctest --test-dir build/parallel --output-on-failure -j 2
         - name: whole program tests
           run: python3 -m pytest parallel/tests/e2e -m "not large"
+        - name: web page tests
+          run: |
+            playwright install --with-deps chromium
+            python3 -m pytest parallel/tests/web
         - name: memory and undefined behaviour checks
           flags: -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-O1 -fsanitize=address,undefined -fno-sanitize-recover=all"
           run: |
@@ -52,3 +56,12 @@ jobs:
         cmake --build build/parallel -j
     - name: Test
       run: ${{ matrix.run }}
+
+  docker:
+    name: Docker checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - name: Test
+      run: python3 parallel/tests/docker/check_docker.py
