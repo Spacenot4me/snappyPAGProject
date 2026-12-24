@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+markers = ["large: needs several GiB of disk space, run before a delivery"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+line-length = 88
