@@ -1,0 +1,13 @@
+# Only what the image needs, so that a change elsewhere does not rebuild it.
+*
+!CMakeLists.txt
+!cmake
+!*.cc
+!*.h
+!*.in
+!testdata
+!parallel
+parallel/.venv
+parallel/tests
+**/__pycache__
+**/.*_cache

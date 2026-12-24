@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Usage: psnappy-run [-n PROCESSES] compress|decompress INPUT OUTPUT [options]"""
+
+import sys
+
+from psnappy_tools.launcher import main
+
+sys.exit(main())
