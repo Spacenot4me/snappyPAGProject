@@ -17,6 +17,7 @@ class BatchPlan {
   BatchPlan(uint64_t chunks, uint32_t batch, int ranks)
       : chunks_(chunks), batch_(batch), ranks_(ranks) {}
 
+  uint32_t batch() const { return batch_; }
   uint64_t batch_count() const { return ChunkCount(chunks_, batch_); }
 
   int owner(uint64_t k) const {
@@ -27,6 +28,16 @@ class BatchPlan {
   uint32_t chunk_count(uint64_t k) const {
     return static_cast<uint32_t>(
         std::min<uint64_t>(batch_, chunks_ - first_chunk(k)));
+  }
+
+  // Chunks in the largest batch.
+  uint32_t max_chunk_count() const {
+    return static_cast<uint32_t>(std::min<uint64_t>(batch_, chunks_));
+  }
+
+  // How many batches the owner of batch `k` has before it.
+  uint64_t batches_before(uint64_t k) const {
+    return k / static_cast<uint64_t>(ranks_);
   }
 
   uint64_t chunks_of_rank(int rank) const {

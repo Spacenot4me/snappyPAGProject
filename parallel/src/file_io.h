@@ -17,6 +17,7 @@ class InputFile {
   InputFile& operator=(const InputFile&) = delete;
 
   std::string Open(const std::string& path);
+  const std::string& path() const { return path_; }
   uint64_t size() const { return size_; }
 
   // Reads exactly `size` bytes at `offset`.

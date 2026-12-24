@@ -1,11 +1,13 @@
-// Compresses one file with several MPI processes. See specs.md, section 5.
+// Compresses or decompresses one file with several MPI processes. See specs.md,
+// section 5.
 //
 // Ranks take batches of chunks in turns. Each rank reads its own batches from
 // the input. Rank 0 receives the finished batches in order and writes them.
 
 #include <mpi.h>
 
-#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -13,7 +15,9 @@
 #include <vector>
 
 #include "batch_plan.h"
+#include "batch_worker.h"
 #include "file_io.h"
+#include "frame_index.h"
 #include "framing.h"
 #include "options.h"
 
@@ -22,6 +26,7 @@ namespace {
 
 constexpr int kBatchTag = 1;
 constexpr int kErrorTag = 2;
+constexpr int kFramesTag = 3;
 
 // Prints the reason and ends every rank, including ranks that wait in MPI
 // calls.
@@ -36,130 +41,146 @@ void FailOnError(const std::string& error) {
   if (!error.empty()) Fail(error);
 }
 
-// One finished batch, or the reason why it could not be finished.
-struct Result {
+struct Buffer {
+  explicit Buffer(size_t capacity) : data(new char[capacity]) {}
   std::unique_ptr<char[]> data;
   size_t size = 0;
-  std::string error;
-};
-
-// Turns batches of the input file into batches of the output file.
-class BatchWorker {
- public:
-  BatchWorker(const Options& options, const BatchPlan& plan,
-              const InputFile& input)
-      : options_(options),
-        plan_(plan),
-        input_(input),
-        max_chunks_(plan.batch_count() == 0 ? 0 : plan.chunk_count(0)),
-        raw_(new char[max_chunks_ * options.chunk_size]) {}
-
-  // Room for the largest result.
-  size_t max_result() const {
-    return max_chunks_ * MaxFrameSize(options_.chunk_size);
-  }
-
-  void Process(uint64_t k, Result* result) const {
-    const uint64_t begin = plan_.first_chunk(k) * options_.chunk_size;
-    const size_t bytes = static_cast<size_t>(
-        std::min<uint64_t>(uint64_t{plan_.chunk_count(k)} * options_.chunk_size,
-                           input_.size() - begin));
-    result->size = 0;
-    result->error = input_.ReadAt(begin, bytes, raw_.get());
-    if (!result->error.empty()) return;
-    for (size_t at = 0; at < bytes; at += options_.chunk_size) {
-      result->size += EncodeFrame(
-          raw_.get() + at, std::min<size_t>(options_.chunk_size, bytes - at),
-          result->data.get() + result->size);
-    }
-  }
-
- private:
-  const Options& options_;
-  const BatchPlan& plan_;
-  const InputFile& input_;
-  size_t max_chunks_;
-  std::unique_ptr<char[]> raw_;
 };
 
 // Ranks other than 0: process own batches and send them to rank 0.
-void SendBatches(const BatchPlan& plan, const BatchWorker& worker, int rank,
+void SendBatches(const BatchPlan& plan, BatchWorker* worker, int rank,
                  int ranks) {
   // Two buffers: one travels while the next is filled. Synchronous sends finish
   // only when rank 0 receives, so even small messages cannot pile up there.
-  Result results[2];
+  Buffer buffers[2] = {Buffer(worker->max_result()),
+                       Buffer(worker->max_result())};
   MPI_Request requests[2] = {MPI_REQUEST_NULL, MPI_REQUEST_NULL};
-  for (Result& r : results) r.data.reset(new char[worker.max_result()]);
   int slot = 0;
   for (uint64_t k = static_cast<uint64_t>(rank); k < plan.batch_count();
        k += static_cast<uint64_t>(ranks)) {
     MPI_Wait(&requests[slot], MPI_STATUS_IGNORE);
-    Result& r = results[slot];
-    worker.Process(k, &r);
-    if (!r.error.empty()) {
+    Buffer& buffer = buffers[slot];
+    const std::string error =
+        worker->Process(k, buffer.data.get(), &buffer.size);
+    if (!error.empty()) {
       // Rank 0 reports the error and ends all ranks, this one included.
-      MPI_Ssend(r.error.data(), static_cast<int>(r.error.size()), MPI_CHAR, 0,
+      MPI_Ssend(error.data(), static_cast<int>(error.size()), MPI_CHAR, 0,
                 kErrorTag, MPI_COMM_WORLD);
       break;
     }
-    MPI_Issend(r.data.get(), static_cast<int>(r.size), MPI_CHAR, 0, kBatchTag,
-               MPI_COMM_WORLD, &requests[slot]);
+    MPI_Issend(buffer.data.get(), static_cast<int>(buffer.size), MPI_CHAR, 0,
+               kBatchTag, MPI_COMM_WORLD, &requests[slot]);
     slot = 1 - slot;
   }
   MPI_Waitall(2, requests, MPI_STATUSES_IGNORE);
 }
 
-void ReceiveBatch(int source, Result* result) {
+void ReceiveBatch(int source, Buffer* buffer) {
   MPI_Status status;
   MPI_Probe(source, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
   int size = 0;
   MPI_Get_count(&status, MPI_CHAR, &size);
   if (status.MPI_TAG == kErrorTag) {
-    result->error.resize(static_cast<size_t>(size));
-    MPI_Recv(&result->error[0], size, MPI_CHAR, source, kErrorTag,
-             MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-    return;
+    std::string error(static_cast<size_t>(size), '\0');
+    MPI_Recv(&error[0], size, MPI_CHAR, source, kErrorTag, MPI_COMM_WORLD,
+             MPI_STATUS_IGNORE);
+    Fail(error);
   }
-  MPI_Recv(result->data.get(), size, MPI_CHAR, source, kBatchTag,
+  MPI_Recv(buffer->data.get(), size, MPI_CHAR, source, kBatchTag,
            MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-  result->size = static_cast<size_t>(size);
+  buffer->size = static_cast<size_t>(size);
 }
 
 // Rank 0: process own batches, receive the others, write all in order.
-void WriteBatches(const BatchPlan& plan, const BatchWorker& worker,
+void WriteBatches(const BatchPlan& plan, BatchWorker* worker,
                   OutputFile* output) {
-  Result result;
-  result.data.reset(new char[worker.max_result()]);
+  Buffer buffer(worker->max_result());
   for (uint64_t k = 0; k < plan.batch_count(); ++k) {
     if (plan.owner(k) == 0) {
-      worker.Process(k, &result);
+      FailOnError(worker->Process(k, buffer.data.get(), &buffer.size));
     } else {
-      ReceiveBatch(plan.owner(k), &result);
+      ReceiveBatch(plan.owner(k), &buffer);
     }
-    FailOnError(result.error);
-    FailOnError(output->Write(result.data.get(), result.size));
+    FailOnError(output->Write(buffer.data.get(), buffer.size));
   }
+}
+
+// Rank 0 finds the frames of a .sz file.
+std::vector<Frame> FindFrames(const InputFile& input) {
+  std::vector<Frame> frames;
+  const std::string error = IndexFrames(
+      input.size(),
+      [&input](uint64_t offset, size_t size, char* out) {
+        return input.ReadAt(offset, size, out).empty();
+      },
+      &frames);
+  if (!error.empty()) Fail("'" + input.path() + "': " + error);
+  return frames;
+}
+
+// Gives every rank the frames of its own batches. `all` is used on rank 0.
+std::vector<Frame> DealFrames(const std::vector<Frame>& all,
+                              const BatchPlan& plan, int rank, int ranks) {
+  MPI_Datatype type;
+  MPI_Type_contiguous(sizeof(Frame), MPI_BYTE, &type);
+  MPI_Type_commit(&type);
+  std::vector<Frame> mine;
+  if (rank != 0) {
+    mine.resize(plan.chunks_of_rank(rank));
+    MPI_Recv(mine.data(), static_cast<int>(mine.size()), type, 0, kFramesTag,
+             MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+  }
+  for (int r = ranks - 1; rank == 0 && r >= 0; --r) {
+    mine.clear();
+    mine.reserve(plan.chunks_of_rank(r));
+    for (uint64_t k = static_cast<uint64_t>(r); k < plan.batch_count();
+         k += static_cast<uint64_t>(ranks)) {
+      const auto begin =
+          all.begin() + static_cast<std::ptrdiff_t>(plan.first_chunk(k));
+      mine.insert(mine.end(), begin, begin + plan.chunk_count(k));
+    }
+    if (r > 0) {
+      MPI_Send(mine.data(), static_cast<int>(mine.size()), type, r, kFramesTag,
+               MPI_COMM_WORLD);
+    }
+  }
+  MPI_Type_free(&type);
+  return mine;
 }
 
 void Run(const Options& options, int rank, int ranks) {
   InputFile input;
   FailOnError(input.Open(options.input));
-  uint64_t size = input.size();
-  MPI_Bcast(&size, 1, MPI_UINT64_T, 0, MPI_COMM_WORLD);
-  if (size != input.size()) Fail("ranks see different input files");
 
-  const BatchPlan plan(ChunkCount(size, options.chunk_size), options.batch,
-                       ranks);
-  const BatchWorker worker(options, plan, input);
-  if (rank == 0) {
-    OutputFile output;
-    FailOnError(output.Open(options.output));
-    FailOnError(output.Write(StreamHeader().data(), StreamHeader().size()));
-    WriteBatches(plan, worker, &output);
-    FailOnError(output.Close());
-  } else {
-    SendBatches(plan, worker, rank, ranks);
+  uint64_t chunks = ChunkCount(input.size(), options.chunk_size);
+  std::vector<Frame> frames;
+  if (!options.compress && rank == 0) {
+    frames = FindFrames(input);
+    chunks = frames.size();
   }
+  MPI_Bcast(&chunks, 1, MPI_UINT64_T, 0, MPI_COMM_WORLD);
+  const BatchPlan plan(chunks, options.batch, ranks);
+
+  std::unique_ptr<BatchWorker> worker;
+  if (options.compress) {
+    worker.reset(new Compressor(input, plan, options.chunk_size));
+  } else {
+    worker.reset(
+        new Decompressor(input, plan, DealFrames(frames, plan, rank, ranks)));
+    std::vector<Frame>().swap(frames);
+  }
+
+  if (rank != 0) {
+    SendBatches(plan, worker.get(), rank, ranks);
+    return;
+  }
+  OutputFile output;
+  FailOnError(output.Open(options.output));
+  if (options.compress) {
+    FailOnError(output.Write(StreamHeader().data(), StreamHeader().size()));
+  }
+  WriteBatches(plan, worker.get(), &output);
+  FailOnError(output.Close());
 }
 
 int Main(int argc, char** argv) {

@@ -23,6 +23,7 @@ endfunction()
 
 # Everything that needs no MPI, so that unit tests can use it directly.
 add_library(psnappy_core STATIC
+  src/batch_worker.cc
   src/crc32c.cc
   src/file_io.cc
   src/frame_index.cc
