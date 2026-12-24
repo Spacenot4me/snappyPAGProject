@@ -41,6 +41,11 @@ target_link_libraries(psnappy PRIVATE psnappy_core MPI::MPI_C)
 target_compile_definitions(psnappy PRIVATE OMPI_SKIP_MPICXX)
 psnappy_warnings(psnappy)
 
+option(PSNAPPY_BUILD_TESTS "Build the tests" ON)
+if(NOT PSNAPPY_BUILD_TESTS)
+  return()
+endif()
+
 enable_testing()
 
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)

@@ -1,0 +1,13 @@
+# Start: docker compose -f parallel/compose.yaml up --build
+services:
+  psnappy:
+    build:
+      context: ..
+      dockerfile: parallel/Dockerfile
+    image: psnappy
+    init: true
+    # Open MPI exchanges data in shared memory, and Docker's 64 MB are too few.
+    shm_size: 1gb
+    ports:
+      # 127.0.0.1 keeps the page away from other computers.
+      - "127.0.0.1:${PSNAPPY_PORT:-8080}:8080"
