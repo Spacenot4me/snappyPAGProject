@@ -11,6 +11,8 @@
 namespace psnappy {
 namespace {
 
+const char kExists[] = "it already exists, use --force to replace it";
+
 std::string Problem(const std::string& action, const std::string& path,
                     const std::string& reason) {
   return "cannot " + action + " '" + path + "': " + reason;
@@ -36,6 +38,8 @@ std::string InputFile::Open(const std::string& path) {
     open_error_ = Problem("open", path, "not a file");
   } else {
     size_ = static_cast<uint64_t>(info.st_size);
+    device_ = info.st_dev;
+    inode_ = info.st_ino;
     open_error_.clear();
   }
   return open_error_;
@@ -55,13 +59,27 @@ std::string InputFile::ReadAt(uint64_t offset, size_t size, char* out) const {
   return "";
 }
 
+bool InputFile::IsSameFile(const struct stat& other) const {
+  return other.st_dev == device_ && other.st_ino == inode_;
+}
+
 OutputFile::~OutputFile() {
   if (fd_ >= 0) close(fd_);
   if (!temporary_.empty()) unlink(temporary_.c_str());
 }
 
-std::string OutputFile::Open(const std::string& path) {
+std::string OutputFile::Open(const std::string& path, const InputFile& input,
+                             bool replace) {
   path_ = path;
+  replace_ = replace;
+  struct stat info;
+  if (stat(path.c_str(), &info) == 0) {
+    if (input.IsSameFile(info)) {
+      return Problem("create", path, "input and output are the same file");
+    }
+    if (!S_ISREG(info.st_mode)) return Problem("create", path, "not a file");
+    if (!replace) return Problem("create", path, kExists);
+  }
   const std::string name = path + "." + std::to_string(getpid()) + ".part";
   fd_ = open(name.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
   if (fd_ < 0) return SystemProblem("create", path);
@@ -87,6 +105,10 @@ std::string OutputFile::Close() {
 }
 
 std::string OutputFile::Finish() {
+  // The file may have appeared while this program was working.
+  if (!replace_ && access(path_.c_str(), F_OK) == 0) {
+    return Problem("create", path_, kExists);
+  }
   if (rename(temporary_.c_str(), path_.c_str()) != 0) {
     return SystemProblem("create", path_);
   }

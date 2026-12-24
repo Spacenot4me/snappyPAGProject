@@ -181,10 +181,11 @@ std::string OpenInput(const Options& options, Input* input) {
   return error;
 }
 
-std::string WriteOutput(const Options& options, const BatchPlan& plan,
-                        BatchWorker* worker, Buffer* buffer) {
+std::string WriteOutput(const Options& options, const InputFile& input,
+                        const BatchPlan& plan, BatchWorker* worker,
+                        Buffer* buffer) {
   OutputFile output;
-  std::string error = output.Open(options.output);
+  std::string error = output.Open(options.output, input, options.force);
   if (error.empty() && options.compress) {
     error = output.Write(StreamHeader().data(), StreamHeader().size());
   }
@@ -221,7 +222,7 @@ std::string Run(const Options& options, int rank, int ranks) {
 
   if (rank == 0) {
     Buffer buffer(worker->max_result());
-    error = WriteOutput(options, plan, worker.get(), &buffer);
+    error = WriteOutput(options, input.file, plan, worker.get(), &buffer);
     StopOtherRanks(ranks, &buffer);
   } else {
     SendBatches(plan, worker.get(), rank, ranks);

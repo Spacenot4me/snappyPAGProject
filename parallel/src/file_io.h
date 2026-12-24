@@ -2,6 +2,9 @@
 #ifndef PSNAPPY_FILE_IO_H_
 #define PSNAPPY_FILE_IO_H_
 
+#include <sys/stat.h>
+#include <sys/types.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -19,6 +22,7 @@ class InputFile {
   std::string Open(const std::string& path);
   const std::string& path() const { return path_; }
   uint64_t size() const { return size_; }
+  bool IsSameFile(const struct stat& other) const;
 
   // Reads exactly `size` bytes at `offset`. Repeats the error of a failed Open.
   std::string ReadAt(uint64_t offset, size_t size, char* out) const;
@@ -28,6 +32,8 @@ class InputFile {
   std::string open_error_ = "file is not open";
   int fd_ = -1;
   uint64_t size_ = 0;
+  dev_t device_ = 0;
+  ino_t inode_ = 0;
 };
 
 // Writes to a temporary file that gets its final name only when it is complete.
@@ -39,7 +45,9 @@ class OutputFile {
   OutputFile(const OutputFile&) = delete;
   OutputFile& operator=(const OutputFile&) = delete;
 
-  std::string Open(const std::string& path);
+  // Fails if `path` is the input file, or exists and `replace` is false.
+  std::string Open(const std::string& path, const InputFile& input,
+                   bool replace);
   std::string Write(const char* data, size_t size);
   std::string Close();
   std::string Finish();
@@ -47,6 +55,7 @@ class OutputFile {
  private:
   std::string path_;
   std::string temporary_;
+  bool replace_ = false;
   int fd_ = -1;
 };
 
