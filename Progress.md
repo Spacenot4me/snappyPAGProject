@@ -6,16 +6,15 @@
 
 | | |
 | --- | --- |
-| Current task | 8.1 to 8.3: green run on GitHub |
-| Next task | 8.2 and 8.3 on the owner's computer, in Docker and WSL, then 9.1 |
-| Completed tasks | Milestones 0 to 7 |
+| Current task | 8.2 and 8.3 on the owner's computer, in Docker and WSL |
+| Next task | 9.1 WSL or Docker |
+| Completed tasks | Milestones 0 to 7, task 8.1 |
 | Remaining tasks | Milestones 8 to 11 |
 | Review status | Not started. It follows the pull request. |
 
 ## Next steps
 
-1. Check the run on GitHub.
-2. Measurements on the owner's computer.
+1. Docker and WSL checks, then measurements on the owner's computer.
 
 ## Decisions
 
@@ -50,6 +49,7 @@ Seen on the development container: Ubuntu 24.04, 4 cores, GCC 13.3, CMake 3.28, 
 | Web page: requests, safety, real browser, small benchmark | 36 passed |
 | Docker check, as root and as another user | 8 of 8 passed |
 | README commands for Linux and Docker, in a clean copy | All worked, except `apt` and `playwright install`, which were not repeated |
+| All five jobs of the `parallel` workflow on GitHub | Green at commit 22d4112 |
 | Address and undefined behaviour sanitizers | Unit tests and 33 whole program tests passed |
 
 Tests that passed at once were shown to fail with a deliberate, uncommitted mistake:

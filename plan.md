@@ -166,7 +166,7 @@ Outcome: everything in the approved summary works in a browser.
 
 Outcome: one start command, and tests at every push.
 
-- [ ] **8.1 GitHub tests.** A new workflow runs BUILD, UNIT, PROTO, E2E, WEB, formatting
+- [x] **8.1 GitHub tests.** A new workflow runs BUILD, UNIT, PROTO, E2E, WEB, formatting
   and a sanitizer build. After: 3.4. Starts here and grows with later milestones.
   Covers NFR-1, NFR-5. Verify: a green run on the branch.
 - [ ] **8.2 Docker.** Test first: a script that starts the container, makes a round trip
