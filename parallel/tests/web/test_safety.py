@@ -22,7 +22,7 @@ def test_one_gib_is_the_limit(client):
     response = client.http.post(
         "/api/jobs",
         query_string={"operation": "compress", "name": "a"},
-        headers={"Content-Length": str(2**30 + 1)},
+        environ_overrides={"CONTENT_LENGTH": str(2**30 + 1)},
     )
     assert response.status_code == 413
     assert "1 GiB" in response.get_json()["error"]
@@ -112,7 +112,10 @@ def listening_addresses(port):
     """Reads the kernel's list, because `ss` is not installed everywhere."""
     found = []
     for name in ("tcp", "tcp6"):
-        for line in Path("/proc/net", name).read_text().splitlines()[1:]:
+        table = Path("/proc/net", name)
+        if not table.exists():
+            continue  # IPv6 is switched off.
+        for line in table.read_text().splitlines()[1:]:
             _, local, _, state, *_ = line.split()
             address, local_port = local.split(":")
             if state == "0A" and int(local_port, 16) == port:
