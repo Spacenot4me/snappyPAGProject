@@ -130,6 +130,8 @@ container, gave medians within 4 % of each other, in both directions.
   the format check leaves it out.
 - Two tests in `tests/web/test_safety.py` were corrected after their commit, because the
   tests contained mistakes. The owner allowed exactly these two changes.
+- `OneEighthRuleTest` counts how many samples lie near the limit. It was committed with a
+  wrong minimum of 100, while correct code gives 50. The owner allowed the change to 40.
 - The browser tests were not run in WSL, because their setup needs a password.
 - Drive C: of the owner's computer became full during a stress test that wrote the same
   file again and again. The benchmark now deletes the old output before each run and
