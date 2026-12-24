@@ -1,0 +1,49 @@
+// Input and output files with errors that name the file and the reason.
+#ifndef PSNAPPY_FILE_IO_H_
+#define PSNAPPY_FILE_IO_H_
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace psnappy {
+
+// All functions return what went wrong, or an empty string.
+class InputFile {
+ public:
+  InputFile() = default;
+  ~InputFile();
+  InputFile(const InputFile&) = delete;
+  InputFile& operator=(const InputFile&) = delete;
+
+  std::string Open(const std::string& path);
+  uint64_t size() const { return size_; }
+
+  // Reads exactly `size` bytes at `offset`.
+  std::string ReadAt(uint64_t offset, size_t size, char* out) const;
+
+ private:
+  std::string path_;
+  int fd_ = -1;
+  uint64_t size_ = 0;
+};
+
+class OutputFile {
+ public:
+  OutputFile() = default;
+  ~OutputFile();
+  OutputFile(const OutputFile&) = delete;
+  OutputFile& operator=(const OutputFile&) = delete;
+
+  std::string Open(const std::string& path);
+  std::string Write(const char* data, size_t size);
+  std::string Close();
+
+ private:
+  std::string path_;
+  int fd_ = -1;
+};
+
+}  // namespace psnappy
+
+#endif  // PSNAPPY_FILE_IO_H_

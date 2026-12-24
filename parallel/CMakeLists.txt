@@ -24,12 +24,20 @@ endfunction()
 # Everything that needs no MPI, so that unit tests can use it directly.
 add_library(psnappy_core STATIC
   src/crc32c.cc
+  src/file_io.cc
   src/frame_index.cc
   src/framing.cc
   src/options.cc)
 target_include_directories(psnappy_core PUBLIC src)
 target_link_libraries(psnappy_core PUBLIC snappy)
 psnappy_warnings(psnappy_core)
+
+find_package(MPI REQUIRED COMPONENTS C)
+add_executable(psnappy src/psnappy.cc)
+target_link_libraries(psnappy PRIVATE psnappy_core MPI::MPI_C)
+# Only the C interface is used; Open MPI 4 still ships the removed C++ one.
+target_compile_definitions(psnappy PRIVATE OMPI_SKIP_MPICXX)
+psnappy_warnings(psnappy)
 
 enable_testing()
 
