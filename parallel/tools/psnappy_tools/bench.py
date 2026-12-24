@@ -6,6 +6,7 @@ import filecmp
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,16 +38,38 @@ def run_psnappy(ranks, *arguments):
     return dict(pair.split("=", 1) for pair in result.stdout.split())
 
 
-def measure_file(folder, kind, size_mib, settings, report):
+def free_bytes(folder):
+    return shutil.disk_usage(folder).free
+
+
+def check_space(folders, needed, keep_free):
+    """Stops before a disk is full, which could break other programs."""
+    for folder in folders:
+        if free_bytes(folder) < needed + keep_free * 2**30:
+            raise BenchmarkError(
+                f"not enough free space at '{folder}': {needed / 2**30:.1f} GiB are "
+                f"needed, and {keep_free} GiB must stay free (--keep-free)"
+            )
+
+
+def watched_folders(work, results):
+    """Virtual disks of WSL 2 grow on drive C:, whose space they do not know."""
+    windows = Path("/mnt/c")
+    return [work, results] + ([windows] if windows.is_mount() else [])
+
+
+def measure_file(folder, watched, kind, size_mib, settings, report):
     """Yields one row per run for one input file."""
-    source, packed, restored = (folder / n for n in ("input", "packed", "restored"))
+    source, packed, output = (folder / n for n in ("input", "packed", "output"))
+    # The input, the compressed file and one output.
+    check_space(watched, 3 * size_mib * 2**20, settings["keep_free"])
     write_sample(source, kind, size_mib * 2**20)
 
     # Not measured: proves the round trip and fills the system's file cache.
     most = max(settings["processes"])
-    run_psnappy(most, "compress", source, packed, "--force")
-    run_psnappy(most, "decompress", packed, restored, "--force")
-    if not filecmp.cmp(source, restored, shallow=False):
+    run_psnappy(most, "compress", source, packed)
+    run_psnappy(most, "decompress", packed, output)
+    if not filecmp.cmp(source, output, shallow=False):
         raise BenchmarkError("the restored file differs from the original")
 
     cases = [(ranks, DEFAULT_BATCH) for ranks in settings["processes"]]
@@ -58,15 +81,17 @@ def measure_file(folder, kind, size_mib, settings, report):
     # hit all runs of one case.
     for repeat in range(1, settings["repeats"] + 1):
         report(f"{kind}, {size_mib} MiB, repeat {repeat} of {settings['repeats']}")
+        check_space(watched, size_mib * 2**20, settings["keep_free"])
         for ranks, batch in cases:
             for mode in settings["modes"]:
                 extra = ["--in-memory"] if mode == "memory" else []
-                for op, files in (
-                    ("compress", (source, folder / "output")),
-                    ("decompress", (packed, folder / "output")),
-                ):
+                for op, file in (("compress", source), ("decompress", packed)):
+                    # Linux writes a file that replaces another one to the disk
+                    # at once. That slows this run and the next ones, and lets
+                    # virtual disks grow.
+                    output.unlink(missing_ok=True)
                     values = run_psnappy(
-                        ranks, op, *files, "--force", "--batch", batch, *extra
+                        ranks, op, file, output, "--batch", batch, *extra
                     )
                     yield {
                         "kind": kind,
@@ -135,7 +160,10 @@ def run_benchmark(folder, settings, work_folder=None, report=lambda text: None):
     ):
         for kind in settings["kinds"]:
             for size_mib in settings["sizes"]:
-                case = measure_file(Path(work), kind, size_mib, settings, report)
+                watched = watched_folders(Path(work), folder)
+                case = measure_file(
+                    Path(work), watched, kind, size_mib, settings, report
+                )
                 try:
                     for row in case:
                         if rows == 0:
@@ -196,6 +224,13 @@ def parse_arguments():
         help="batch sizes to compare on the largest file with the most processes",
     )
     run.add_argument("--work-folder", type=Path, help="place for temporary files")
+    run.add_argument(
+        "--keep-free",
+        type=number,
+        default=5,
+        metavar="GIB",
+        help="stop when a disk has less free space than this",
+    )
     draw = commands.add_parser("plot", help="draw the graphs again")
     draw.add_argument("folder", type=Path, help="folder with results.csv")
     return parser.parse_args()
@@ -208,6 +243,7 @@ def main():
             paths = plot.draw(arguments.folder)
         else:
             keys = ("sizes", "kinds", "modes", "processes", "repeats", "batches")
+            keys += ("keep_free",)
             paths = run_benchmark(
                 arguments.folder,
                 {key: getattr(arguments, key) for key in keys},

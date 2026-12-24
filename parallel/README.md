@@ -104,8 +104,13 @@ parallel/tools/psnappy-bench run results
 
 This measures text and random data in several sizes with 1, 2, 4 and more processes,
 five times each, with and without file access. It writes `results.csv`, `system.json` and the
-graphs to the new folder `results`. The largest default file has 1 GiB, so it needs
-about 5 GB of free disk space. Close other programs and plug a laptop in first.
+graphs to the new folder `results`. Close other programs and plug a laptop in first.
+
+The largest default file has 1 GiB, so up to 3 GiB of disk space is used for a while.
+The benchmark stops when less than 5 GiB would stay free, which `--keep-free` changes.
+The virtual disks of Docker and WSL grow on drive C: of Windows and do not shrink by
+themselves. In WSL the benchmark watches drive C: too. In Docker it can only do so when
+the results go to a folder on that drive, as in the command above.
 
 Smaller example, and drawing the graphs again without measuring:
 
@@ -141,5 +146,8 @@ container.
 - Rank 0 writes the whole output, so a slow disk limits the speedup.
 - Small files gain little, because starting the processes takes about a second and is
   not part of the reported time.
+- Open MPI waits only 2 seconds for its own processes to say goodbye. On a computer that
+  is stuck for longer at that moment, for example with a busy disk, `psnappy-run` can
+  return a failing exit code after the result line. The output file is complete then.
 - Matches between two chunks are not used, so the file is slightly larger than one
   compressed without chunks.

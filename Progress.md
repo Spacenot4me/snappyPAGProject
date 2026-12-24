@@ -6,8 +6,8 @@
 
 | | |
 | --- | --- |
-| Current task | 8.2 and 8.3 on the owner's computer, in Docker and WSL |
-| Next task | 9.1 WSL or Docker |
+| Current task | 9.1 WSL or Docker, waiting for free disk space on the owner's computer |
+| Next task | 9.2 Final measurements |
 | Completed tasks | Milestones 0 to 7, task 8.1 |
 | Remaining tasks | Milestones 8 to 11 |
 | Review status | Not started. It follows the pull request. |
@@ -45,7 +45,7 @@ Seen on the development container: Ubuntu 24.04, 4 cores, GCC 13.3, CMake 3.28, 
 | Whole program tests, without the large file | 70 passed |
 | Frozen check from pull request 1 | 5 passed (1, 2, 3, 4 and 8 processes) |
 | File of 2148 MiB with 4 processes | Round trip identical. Peak memory at most 17 MiB per rank when compressing and 18 MiB when decompressing, against 17 and 17 MiB for 256 MiB. |
-| Benchmark files, runs and graphs | 30 passed |
+| Benchmark files, runs, failures, disk use and graphs | 34 passed |
 | Web page: requests, safety, real browser, small benchmark | 36 passed |
 | Docker check, as root and as another user | 8 of 8 passed |
 | README commands for Linux and Docker, in a clean copy | All worked, except `apt` and `playwright install`, which were not repeated |
@@ -69,7 +69,18 @@ There are no benchmark results yet.
   the format check leaves it out.
 - Two tests in `tests/web/test_safety.py` were corrected after their commit, because the
   tests contained mistakes. The owner allowed exactly these two changes.
-- Docker and WSL have not been tried on the owner's Windows computer yet.
+- On the owner's computer, the Docker check passed (8 of 8) and the program ran in WSL.
+  The README's test section was not run in WSL, because it needs a password.
+- Drive C: of the owner's computer became full during a stress test that wrote the same
+  file again and again. No final measurements exist yet. The benchmark now deletes the
+  old output before each run and watches the free space. On the development container
+  this lowered the data written by 12 runs of 256 MiB from 2816 to 0 MiB.
+- 1 of 84 runs in Docker there returned an error after its result line. PMIx, a part of
+  Open MPI, waits 2 seconds for `mpirun` when a rank ends. Stopping `mpirun` for 3 seconds
+  at that moment gives the same message. What delayed it on that computer is not proven.
+  A busy disk is likely.
+- WSL and Docker show the i5-13500H as 8 cores with 2 threads each, so the default there
+  is 8 processes instead of 12. Measurements must name the process counts.
 - Google's own `riscv64-qemu-test` workflow fails on GitHub, because a package that it
   installs no longer exists. This is not caused by our change.
 - Speedup will probably bend after 4 processes on the owner's computer, because 8 of its
