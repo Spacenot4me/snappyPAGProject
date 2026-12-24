@@ -56,9 +56,12 @@ include(GoogleTest)
 
 add_executable(unit_tests
   tests/unit/batch_plan_test.cc
+  tests/unit/batch_source_test.cc
   tests/unit/crc32c_test.cc
   tests/unit/decode_frame_test.cc
+  tests/unit/file_io_test.cc
   tests/unit/frame_index_test.cc
+  tests/unit/frame_size_limit_test.cc
   tests/unit/frame_test.cc
   tests/unit/options_test.cc
   tests/unit/stream_header_test.cc)
