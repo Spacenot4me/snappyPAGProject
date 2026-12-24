@@ -37,6 +37,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/googletest"
 include(GoogleTest)
 
 add_executable(unit_tests
+  tests/unit/crc32c_test.cc
   tests/unit/stream_header_test.cc)
 target_link_libraries(unit_tests PRIVATE psnappy_core GTest::gtest_main)
 psnappy_warnings(unit_tests)
