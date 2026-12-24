@@ -19,6 +19,7 @@ These become available as the tasks create them. All run from the repository roo
 | E2E | `python3 -m pytest parallel/tests/e2e -m "not large"` | 2.3 |
 | PROTO | `ctest --test-dir build/parallel -L prototype --output-on-failure` | 3.4 |
 | WEB | `python3 -m pytest parallel/tests/web` | 7.1 |
+| DOCKER | `python3 parallel/tests/docker/check_docker.py` | 8.2 |
 | LARGE | `python3 -m pytest parallel/tests/e2e -m large` | 5.3 |
 | GOOGLE | `cmake -S . -B build/google && cmake --build build/google -j && build/google/snappy_unittest` | now |
 
@@ -134,13 +135,13 @@ Outcome: trustworthy numbers and bounded memory.
 
 Outcome: one command from measurement to graphs.
 
-- [ ] **6.1 Benchmark files.** Test first: exact sizes, the same bytes for the same
+- [x] **6.1 Benchmark files.** Test first: exact sizes, the same bytes for the same
   seed, text that compresses and random data that does not. After: 0.1.
   Covers FR-14. Verify: E2E.
-- [ ] **6.2 Run and save.** Test first: a tiny run writes one CSV row per run and the
+- [x] **6.2 Run and save.** Test first: a tiny run writes one CSV row per run and the
   system description. A failed run stops the benchmark and is never saved as a
   result. After: 4.2, 5.2, 6.1. Covers FR-14, NFR-6. Verify: E2E.
-- [ ] **6.3 Graphs.** Test first: medians, speedup and efficiency from a hand-made
+- [x] **6.3 Graphs.** Test first: medians, speedup and efficiency from a hand-made
   CSV match values calculated by hand, and every graph has a title, labels and units.
   After: 6.2. Covers FR-14. Verify: E2E.
 
@@ -148,17 +149,17 @@ Outcome: one command from measurement to graphs.
 
 Outcome: everything in the approved summary works in a browser.
 
-- [ ] **7.1 Settings and jobs.** Test first: upload, status and download for both
+- [x] **7.1 Settings and jobs.** Test first: upload, status and download for both
   operations, invalid settings, and errors from the program shown as text. After: 4.2,
   5.1. Covers FR-15, FR-16. Verify: WEB.
 - [ ] **7.2 Limits and safety.** Test first: over 1 GiB refused, a second job refused,
   uploads and old results deleted, listening on the local address only, requests from
   other websites refused, and strange file names harmless. After: 7.1. Covers FR-15,
   NFR-4. Verify: WEB.
-- [ ] **7.3 Page.** Test first: a real browser uploads, compresses, downloads,
+- [x] **7.3 Page.** Test first: a real browser uploads, compresses, downloads,
   decompresses and compares the bytes, then changes each setting and sees an error.
   After: 7.2. Covers FR-15, FR-16. Verify: WEB.
-- [ ] **7.4 Small benchmark.** Test first: starting it in the browser shows graphs from
+- [x] **7.4 Small benchmark.** Test first: starting it in the browser shows graphs from
   its own CSV. After: 6.3, 7.3. Covers FR-17. Verify: WEB.
 
 ## Milestone 8: packaging

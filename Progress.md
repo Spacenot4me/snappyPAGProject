@@ -6,15 +6,15 @@
 
 | | |
 | --- | --- |
-| Current task | 8.1 GitHub tests, first part |
-| Next task | 6.1 Benchmark files |
-| Completed tasks | Milestones 0 to 5 |
-| Remaining tasks | Milestones 6 to 11 |
+| Current task | 7.2 Limits and safety: two tests contain mistakes and wait for the owner's permission |
+| Next task | 8.1 to 8.3: green run on GitHub, then Docker and WSL on the owner's computer |
+| Completed tasks | Milestones 0 to 6, tasks 7.1, 7.3 and 7.4 |
+| Remaining tasks | 7.2, 8.1 to 8.3, milestones 9 to 11 |
 | Review status | Not started. It follows the pull request. |
 
 ## Next steps
 
-1. Benchmark and graphs, then the web page and Docker.
+1. Correct the two tests once the owner agrees, push, and check the run on GitHub.
 2. Measurements on the owner's computer.
 
 ## Decisions
@@ -46,6 +46,10 @@ Seen on the development container: Ubuntu 24.04, 4 cores, GCC 13.3, CMake 3.28, 
 | Whole program tests, without the large file | 70 passed |
 | Frozen check from pull request 1 | 5 passed (1, 2, 3, 4 and 8 processes) |
 | File of 2148 MiB with 4 processes | Round trip identical. Peak memory at most 17 MiB per rank when compressing and 18 MiB when decompressing, against 17 and 17 MiB for 256 MiB. |
+| Benchmark files, runs and graphs | 30 passed |
+| Web page: requests, safety, real browser, small benchmark | 34 of 36 passed, see below |
+| Docker check, as root and as another user | 8 of 8 passed |
+| README commands for Linux and Docker, in a clean copy | All worked, except `apt` and `playwright install`, which were not repeated |
 | Address and undefined behaviour sanitizers | Unit tests and 33 whole program tests passed |
 
 Tests that passed at once were shown to fail with a deliberate, uncommitted mistake:
@@ -63,7 +67,13 @@ There are no benchmark results yet.
 
 - `tests/unit/decode_frame_test.cc` was committed before it was formatted. It is frozen, so
   the format check leaves it out.
-- Docker has not been tried yet. The development container has no running Docker service,
-  so task 8.2 needs GitHub's machines and the owner's computer.
+- Two tests in `tests/web/test_safety.py` fail because of mistakes in the tests, which
+  were noticed after the commit. `test_one_gib_is_the_limit` sets a header that Flask's
+  test client drops. `test_server_listens_on_the_local_address_only` reads
+  `/proc/net/tcp6`, which is missing when IPv6 is off. Corrected copies pass. Changing
+  them needs the owner's permission.
+- Docker and WSL have not been tried on the owner's Windows computer yet.
+- Google's own `riscv64-qemu-test` workflow fails on GitHub, because a package that it
+  installs no longer exists. This is not caused by our change.
 - Speedup will probably bend after 4 processes on the owner's computer, because 8 of its
   12 cores are slower.
