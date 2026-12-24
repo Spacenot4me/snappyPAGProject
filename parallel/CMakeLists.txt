@@ -59,3 +59,20 @@ add_executable(unit_tests
 target_link_libraries(unit_tests PRIVATE psnappy_core GTest::gtest_main)
 psnappy_warnings(unit_tests)
 gtest_discover_tests(unit_tests PROPERTIES LABELS unit)
+
+# Frozen acceptance check from pull request 1.
+add_executable(make_test_data tests/prototype/make_test_data.cc)
+foreach(procs 1 2 3 4 8)
+  add_test(NAME prototype_roundtrip_np${procs}
+    COMMAND ${CMAKE_COMMAND}
+      -DMPIEXEC=${MPIEXEC_EXECUTABLE}
+      -DNUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG}
+      -DPROCS=${procs}
+      -DPSNAPPY=$<TARGET_FILE:psnappy>
+      -DMAKE_TEST_DATA=$<TARGET_FILE:make_test_data>
+      -DTESTDATA=${CMAKE_CURRENT_SOURCE_DIR}/../testdata
+      -DWORK_DIR=${CMAKE_BINARY_DIR}/prototype_np${procs}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/prototype/check_roundtrip.cmake)
+  set_tests_properties(prototype_roundtrip_np${procs} PROPERTIES
+    LABELS prototype TIMEOUT 900)
+endforeach()
